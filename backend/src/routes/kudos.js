@@ -50,7 +50,7 @@ const PREVIEW_RECIPIENT_BOX_WIDTH = 560;
 const PREVIEW_FONT_STACK = "'Source Sans Pro', 'Noto Color Emoji', sans-serif";
 const PREVIEW_CACHE_CONTROL = "public, max-age=86400, stale-while-revalidate=604800";
 const SHARE_PAGE_CACHE_CONTROL = "public, max-age=1800, stale-while-revalidate=86400";
-const PREVIEW_RENDER_VERSION = "v9";
+const PREVIEW_RENDER_VERSION = "v6";
 const PREVIEW_ASSET_VERSION = PREVIEW_RENDER_VERSION.replace(/^v/, "");
 
 const SHARE_PAGE_PALETTE = {
