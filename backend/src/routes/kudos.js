@@ -27,12 +27,20 @@ const nanoid = customAlphabet(
 
 const CARD_WIDTH = 800;
 const CARD_HEIGHT = 630;
+const CARD_PADDING_X = 48;
+const CARD_PADDING_BOTTOM = 8;
+const CARD_FOOTER_QR_SIZE = 120;
+const CARD_FOOTER_PADDING_Y = 8;
+const CARD_FOOTER_GAP = 8;
+// Border-box QR + footer padding + top border.
+const CARD_FOOTER_HEIGHT =
+  CARD_FOOTER_QR_SIZE + CARD_FOOTER_PADDING_Y * 2 + 1;
 const PREVIEW_IMAGE_SCALE = 2;
 const PREVIEW_IMAGE_WIDTH = CARD_WIDTH * PREVIEW_IMAGE_SCALE;
 const PREVIEW_IMAGE_HEIGHT = CARD_HEIGHT * PREVIEW_IMAGE_SCALE;
 const PREVIEW_MESSAGE_MAX_FONT_SIZE = 46;
 const PREVIEW_MESSAGE_MIN_FONT_SIZE = 24;
-const PREVIEW_MESSAGE_TARGET_MAX_LINES = 4;
+const PREVIEW_MESSAGE_TARGET_MAX_LINES = 3;
 const PREVIEW_MESSAGE_MAX_LENGTH = 420;
 const PREVIEW_MESSAGE_BOX_WIDTH = 620;
 const PREVIEW_RECIPIENT_MAX_FONT_SIZE = 34;
@@ -42,7 +50,7 @@ const PREVIEW_RECIPIENT_BOX_WIDTH = 560;
 const PREVIEW_FONT_STACK = "'Source Sans Pro', 'Noto Color Emoji', sans-serif";
 const PREVIEW_CACHE_CONTROL = "public, max-age=86400, stale-while-revalidate=604800";
 const SHARE_PAGE_CACHE_CONTROL = "public, max-age=1800, stale-while-revalidate=86400";
-const PREVIEW_RENDER_VERSION = "v7";
+const PREVIEW_RENDER_VERSION = "v9";
 const PREVIEW_ASSET_VERSION = PREVIEW_RENDER_VERSION.replace(/^v/, "");
 
 const SHARE_PAGE_PALETTE = {
@@ -955,8 +963,8 @@ async function renderKudoOGImage(kudo, theme = {}) {
                       height: "100%",
                       display: "flex",
                       flexDirection: "column",
-                      justifyContent: "space-between",
-                      padding: "42px 48px 34px 48px",
+                      justifyContent: "flex-start",
+                      padding: `42px ${CARD_PADDING_X}px ${CARD_PADDING_BOTTOM}px ${CARD_PADDING_X}px`,
                     },
                     children: [
                       // header
@@ -970,6 +978,7 @@ async function renderKudoOGImage(kudo, theme = {}) {
                             gap: "6px",
                             width: "100%",
                             minHeight: "88px",
+                            flexShrink: "0",
                           },
                           children: [
                             {
@@ -1058,8 +1067,11 @@ async function renderKudoOGImage(kudo, theme = {}) {
                             flexDirection: "column",
                             justifyContent: "center",
                             flexGrow: "1",
+                            flexShrink: "1",
+                            minHeight: "0",
+                            overflow: "hidden",
                             marginTop: "4px",
-                            marginBottom: "8px",
+                            marginBottom: `${CARD_FOOTER_HEIGHT + CARD_FOOTER_GAP}px`,
                           },
                           children: {
                             type: "div",
@@ -1104,12 +1116,17 @@ async function renderKudoOGImage(kudo, theme = {}) {
                         type: "div",
                         props: {
                           style: {
+                            position: "absolute",
+                            left: `${CARD_PADDING_X}px`,
+                            right: `${CARD_PADDING_X}px`,
+                            bottom: `${CARD_PADDING_BOTTOM}px`,
                             display: "flex",
                             justifyContent: "space-between",
                             alignItems: "center",
-                            gap: "14px",
-                            paddingTop: "6px",
-                            paddingBottom: "6px",
+                            gap: "12px",
+                            paddingTop: `${CARD_FOOTER_PADDING_Y}px`,
+                            paddingBottom: `${CARD_FOOTER_PADDING_Y}px`,
+                            flexShrink: "0",
                             borderTop: "1px solid rgba(255,255,255,0.08)",
                           },
                           children: [
@@ -1157,9 +1174,9 @@ async function renderKudoOGImage(kudo, theme = {}) {
                                             display: "flex",
                                             alignItems: "center",
                                             justifyContent: "center",
-                                            width: "96px",
-                                            height: "96px",
-                                            padding: "8px",
+                                            width: `${CARD_FOOTER_QR_SIZE}px`,
+                                            height: `${CARD_FOOTER_QR_SIZE}px`,
+                                            padding: `${CARD_FOOTER_PADDING_Y}px`,
                                             borderRadius: "14px",
                                             background: "#ffffff",
                                             boxShadow: "0 10px 24px rgba(0,0,0,0.28)",
@@ -1168,8 +1185,8 @@ async function renderKudoOGImage(kudo, theme = {}) {
                                             type: "img",
                                             props: {
                                               src: qrCode,
-                                              width: 80,
-                                              height: 80,
+                                              width: 100,
+                                              height: 100,
                                               style: {
                                                 objectFit: "contain",
                                               },

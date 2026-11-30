@@ -86,7 +86,7 @@ const kudo = ref(null)
 const loading = ref(true)
 
 const slug = computed(() => route.params.slug ?? route.params.id)
-const imageUrl = computed(() => `${window.location.origin}/api/kudos/${slug.value}/image.svg?v=7`)
+const imageUrl = computed(() => `${window.location.origin}/api/kudos/${slug.value}/image.svg?v=9`)
 const sharePageUrl = computed(() => `${window.location.origin}/kudo/${slug.value}`)
 const encodedSharePageUrl = computed(() => encodeURIComponent(sharePageUrl.value))
 
