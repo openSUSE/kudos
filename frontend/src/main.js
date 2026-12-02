@@ -9,6 +9,7 @@ import { useAuthStore } from "./store/auth.js";
 
 import { ref, watch } from "vue";
 import "./assets/themes/pixel-background.css";
+import { defaultTheme } from "./utils/seasonalTheme.js";
 
 const themeModules = import.meta.glob("./assets/themes/theme-*.css");
 const availableThemes = Object.keys(themeModules).map((path) =>
@@ -21,7 +22,7 @@ console.log("🎨 Discovered themes:", availableThemes);
 const theme = ref(getSavedTheme());
 
 async function loadTheme(name) {
-  if (!availableThemes.includes(name)) name = "dark";
+  if (!availableThemes.includes(name)) name = defaultTheme();
 
   // Import only the selected theme’s CSS dynamically
   await themeModules[`./assets/themes/theme-${name}.css`]?.();
@@ -41,7 +42,7 @@ window.toggleTheme = () => {
 
 function getSavedTheme() {
   const match = document.cookie.match(/theme=([^;]+)/);
-  return match ? match[1] : localStorage.getItem("theme") || "dark";
+  return match ? match[1] : localStorage.getItem("theme") || defaultTheme();
 }
 
 function saveTheme(name) {

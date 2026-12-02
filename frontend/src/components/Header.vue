@@ -23,7 +23,8 @@ SPDX-License-Identifier: Apache-2.0
 
       <!-- 🦎 Brand Logo -->
       <router-link to="/" class="brand-link">
-        <img src="/logo.svg" alt="openSUSE KUDOS logo" class="logo" />
+        <img src="/logo.svg" alt="openSUSE KUDOS logo" class="logo logo-default" />
+        <img src="/logo-winter.svg" alt="openSUSE KUDOS logo" class="logo logo-winter" />
         <!--<span class="brand">openSUSE Kudos</span> <span class="tech-preview">Tech Preview</span>-->
       </router-link>
     </div>
@@ -534,6 +535,16 @@ async function logout() {
   /*width: 32px;*/
   height: 40px;
   object-fit: contain;
+  display: block;
+}
+
+/* ❄️ Frozen logo variant, shown only in the winter theme */
+.brand-link .logo-winter,
+:global(html.winter .brand-link .logo-default) {
+  display: none;
+}
+
+:global(html.winter .brand-link .logo-winter) {
   display: block;
 }
 
