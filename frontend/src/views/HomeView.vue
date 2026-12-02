@@ -9,7 +9,7 @@ SPDX-License-Identifier: Apache-2.0
     <GeekoGuide top="45px" :opacity="0.9" />
 
     <section class="section-box">
-      <h2>💚 {{ t('home.latest_kudos') }}
+      <h2><span class="winter-hide">💚</span><span class="winter-only">💙</span> {{ t('home.latest_kudos') }}
       <span class="arrow-prompt" aria-hidden="true">&gt;&gt;&gt;</span>
       </h2>
 

@@ -17,6 +17,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script setup>
 import { ref, watch } from "vue";
+import { defaultTheme } from "../utils/seasonalTheme.js";
 
 // ───────────────────────────────────────────────
 // 🎨 Theme definitions (explicit, predictable)
@@ -24,12 +25,14 @@ import { ref, watch } from "vue";
 import "../assets/themes/theme-opensuse.css";
 import "../assets/themes/theme-dark.css";
 import "../assets/themes/theme-light.css";
+import "../assets/themes/theme-winter.css";
 
-const themes = ["opensuse", "dark", "light"];
+const themes = ["opensuse", "dark", "light", "winter"];
 const themeIcons = {
   opensuse: "🦎",
   dark: "🌙",
   light: "☀️",
+  winter: "❄️",
 };
 
 // ───────────────────────────────────────────────
@@ -37,7 +40,7 @@ const themeIcons = {
 // ───────────────────────────────────────────────
 function getSavedTheme() {
   const match = document.cookie.match(/theme=([^;]+)/);
-  return match ? match[1] : localStorage.getItem("theme") || "dark";
+  return match ? match[1] : localStorage.getItem("theme") || defaultTheme();
 }
 
 function saveTheme(name) {
@@ -48,11 +51,11 @@ function saveTheme(name) {
 // ───────────────────────────────────────────────
 // 🦎 Reactive theme state
 // ───────────────────────────────────────────────
-const theme = ref(themes.includes(getSavedTheme()) ? getSavedTheme() : "dark");
+const theme = ref(themes.includes(getSavedTheme()) ? getSavedTheme() : defaultTheme());
 
 // Apply the theme by changing <html> class
 function applyTheme(name) {
-  if (!themes.includes(name)) name = "dark";
+  if (!themes.includes(name)) name = defaultTheme();
   document.documentElement.className = name;
   saveTheme(name);
   console.log(`🎨 Theme applied: ${name}`);
