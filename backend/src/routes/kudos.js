@@ -8,7 +8,7 @@ import { LRUCache } from "lru-cache";
 import satori from "satori";
 import QRCode from "qrcode";
 import fetch from "node-fetch";
-import { svgToPng } from "../utils/image.js";
+import { svgToPng, imageToDataUri } from "../utils/image.js";
 import { sanitizeUser, getAvatarUrl } from "../utils/user.js";
 import fs from "fs";
 import path from "path";
@@ -27,9 +27,20 @@ const nanoid = customAlphabet(
 
 const CARD_WIDTH = 800;
 const CARD_HEIGHT = 630;
+const CARD_PADDING_X = 48;
+const CARD_PADDING_BOTTOM = 8;
+const CARD_FOOTER_QR_SIZE = 120;
+const CARD_FOOTER_PADDING_Y = 8;
+const CARD_FOOTER_GAP = 8;
+// Border-box QR + footer padding + top border.
+const CARD_FOOTER_HEIGHT =
+  CARD_FOOTER_QR_SIZE + CARD_FOOTER_PADDING_Y * 2 + 1;
+const PREVIEW_IMAGE_SCALE = 2;
+const PREVIEW_IMAGE_WIDTH = CARD_WIDTH * PREVIEW_IMAGE_SCALE;
+const PREVIEW_IMAGE_HEIGHT = CARD_HEIGHT * PREVIEW_IMAGE_SCALE;
 const PREVIEW_MESSAGE_MAX_FONT_SIZE = 46;
 const PREVIEW_MESSAGE_MIN_FONT_SIZE = 24;
-const PREVIEW_MESSAGE_TARGET_MAX_LINES = 4;
+const PREVIEW_MESSAGE_TARGET_MAX_LINES = 3;
 const PREVIEW_MESSAGE_MAX_LENGTH = 420;
 const PREVIEW_MESSAGE_BOX_WIDTH = 620;
 const PREVIEW_RECIPIENT_MAX_FONT_SIZE = 34;
@@ -39,7 +50,8 @@ const PREVIEW_RECIPIENT_BOX_WIDTH = 560;
 const PREVIEW_FONT_STACK = "'Source Sans Pro', 'Noto Color Emoji', sans-serif";
 const PREVIEW_CACHE_CONTROL = "public, max-age=86400, stale-while-revalidate=604800";
 const SHARE_PAGE_CACHE_CONTROL = "public, max-age=1800, stale-while-revalidate=86400";
-const PREVIEW_RENDER_VERSION = "v5";
+const PREVIEW_RENDER_VERSION = "v6";
+const PREVIEW_ASSET_VERSION = PREVIEW_RENDER_VERSION.replace(/^v/, "");
 
 const SHARE_PAGE_PALETTE = {
   bg: "#2c254a",
@@ -415,12 +427,14 @@ function getBaseUrl() {
 
 function buildKudoUrls(slug) {
   const base = getBaseUrl();
+  const versionQuery = `?v=${PREVIEW_ASSET_VERSION}`;
   return {
     base,
     permalink: `${base}/kudo/${slug}`,
     sharePage: `${base}/kudo/${slug}/share`,
     apiSharePage: `${base}/api/kudos/${slug}/share`,
-    image: `${base}/api/kudos/${slug}/image`,
+    image: `${base}/api/kudos/${slug}/image${versionQuery}`,
+    imageSvg: `${base}/api/kudos/${slug}/image.svg${versionQuery}`,
     qr: `${base}/api/kudos/${slug}/qr`,
   };
 }
@@ -447,8 +461,8 @@ function renderKudoShareHtml(kudo) {
         <meta property="og:title" content="${escapeHtml(shareTitle)}">
         <meta property="og:description" content="${escapeHtml(description)}">
         <meta property="og:image" content="${escapeHtml(urls.image)}">
-        <meta property="og:image:width" content="${CARD_WIDTH}">
-        <meta property="og:image:height" content="${CARD_HEIGHT}">
+        <meta property="og:image:width" content="${PREVIEW_IMAGE_WIDTH}">
+        <meta property="og:image:height" content="${PREVIEW_IMAGE_HEIGHT}">
         <meta property="og:image:type" content="image/png">
         <meta property="og:type" content="article">
         <meta property="og:url" content="${escapeHtml(urls.sharePage)}">
@@ -564,7 +578,7 @@ function renderKudoShareHtml(kudo) {
 
           .image-frame img {
             display: block;
-            width: auto;
+            width: ${CARD_WIDTH}px;
             height: auto;
           }
 
@@ -638,10 +652,10 @@ function renderKudoShareHtml(kudo) {
           <h1>${escapeHtml(`@${from} → @${to}`)}</h1>
           <p class="summary">${escapeHtml(category)} · ${escapeHtml(new Date(kudo.createdAt).toLocaleDateString("en", { dateStyle: "medium" }))}</p>
           <div class="card">
-            <p class="hint">Preview shown at native width. Scroll horizontally on smaller screens.</p>
+            <p class="hint">Preview shown at ${CARD_WIDTH} px wide. Scroll horizontally on smaller screens.</p>
             <div class="preview-scroll">
               <a class="image-frame" href="${escapeHtml(urls.image)}" target="_blank" rel="noopener">
-                <img src="${escapeHtml(urls.image)}" alt="${escapeHtml(description)}">
+                <img src="${escapeHtml(urls.imageSvg)}" alt="${escapeHtml(description)}">
               </a>
             </div>
             <div class="meta">
@@ -718,7 +732,7 @@ async function generateQrDataUrl(text, palette = CARD_IMAGE_PALETTES.dark) {
     return await QRCode.toDataURL(text, {
       errorCorrectionLevel: "M",
       margin: 1,
-      width: 128,
+      width: 256,
       color: {
         dark: palette.qrDark,
         light: palette.qrLight,
@@ -753,6 +767,24 @@ function buildCategoryBadge(categoryIcon, categoryIconText, categoryLabel, color
   };
 }
 
+let cardMascotCache;
+
+async function resolveCardMascot() {
+  if (cardMascotCache !== undefined) return cardMascotCache;
+
+  const svgMascot = resolvePublicImageSource("/gotkudo.svg");
+  if (svgMascot) {
+    cardMascotCache = svgMascot;
+    return cardMascotCache;
+  }
+
+  const pngPath = resolvePublicAssetPath("gotkudo.png");
+  cardMascotCache = pngPath
+    ? await imageToDataUri(pngPath, { maxWidth: 512 })
+    : null;
+  return cardMascotCache;
+}
+
 async function renderKudoOGImage(kudo, theme = {}) {
   if (!kudo) {
     throw new Error("renderKudoOGImage: kudo is null");
@@ -769,10 +801,7 @@ async function renderKudoOGImage(kudo, theme = {}) {
   const messageTypography = getAdaptiveMessageTypography(message);
   const recipientTypography = getAdaptiveRecipientTypography(toUser);
 
-  const mascot =
-    resolvePublicImageSource("/gotkudo.svg") ||
-    resolvePublicImageSource("/gotkudo.png") ||
-    null;
+  const mascot = await resolveCardMascot();
 
   const openSUSELogo =
     resolvePublicImageSource("/opensuse.svg") ||
@@ -934,8 +963,8 @@ async function renderKudoOGImage(kudo, theme = {}) {
                       height: "100%",
                       display: "flex",
                       flexDirection: "column",
-                      justifyContent: "space-between",
-                      padding: "42px 48px 34px 48px",
+                      justifyContent: "flex-start",
+                      padding: `42px ${CARD_PADDING_X}px ${CARD_PADDING_BOTTOM}px ${CARD_PADDING_X}px`,
                     },
                     children: [
                       // header
@@ -948,7 +977,8 @@ async function renderKudoOGImage(kudo, theme = {}) {
                             alignItems: "center",
                             gap: "6px",
                             width: "100%",
-                            minHeight: "100px",
+                            minHeight: "88px",
+                            flexShrink: "0",
                           },
                           children: [
                             {
@@ -1037,8 +1067,11 @@ async function renderKudoOGImage(kudo, theme = {}) {
                             flexDirection: "column",
                             justifyContent: "center",
                             flexGrow: "1",
-                            marginTop: "6px",
-                            marginBottom: "12px",
+                            flexShrink: "1",
+                            minHeight: "0",
+                            overflow: "hidden",
+                            marginTop: "4px",
+                            marginBottom: `${CARD_FOOTER_HEIGHT + CARD_FOOTER_GAP}px`,
                           },
                           children: {
                             type: "div",
@@ -1049,7 +1082,7 @@ async function renderKudoOGImage(kudo, theme = {}) {
                                 alignItems: "center",
                                 justifyContent: "center",
                                 textAlign: "center",
-                                padding: "26px 30px",
+                                padding: "18px 30px",
                                 borderRadius: "18px",
                                 background: colors.panel,
                                 border: `1px solid ${colors.panelBorder}`,
@@ -1083,12 +1116,17 @@ async function renderKudoOGImage(kudo, theme = {}) {
                         type: "div",
                         props: {
                           style: {
+                            position: "absolute",
+                            left: `${CARD_PADDING_X}px`,
+                            right: `${CARD_PADDING_X}px`,
+                            bottom: `${CARD_PADDING_BOTTOM}px`,
                             display: "flex",
                             justifyContent: "space-between",
                             alignItems: "center",
-                            gap: "14px",
-                            paddingTop: "8px",
-                            paddingBottom: "8px",
+                            gap: "12px",
+                            paddingTop: `${CARD_FOOTER_PADDING_Y}px`,
+                            paddingBottom: `${CARD_FOOTER_PADDING_Y}px`,
+                            flexShrink: "0",
                             borderTop: "1px solid rgba(255,255,255,0.08)",
                           },
                           children: [
@@ -1136,19 +1174,19 @@ async function renderKudoOGImage(kudo, theme = {}) {
                                             display: "flex",
                                             alignItems: "center",
                                             justifyContent: "center",
-                                            width: "58px",
-                                            height: "58px",
-                                            padding: "6px",
-                                            borderRadius: "10px",
+                                            width: `${CARD_FOOTER_QR_SIZE}px`,
+                                            height: `${CARD_FOOTER_QR_SIZE}px`,
+                                            padding: `${CARD_FOOTER_PADDING_Y}px`,
+                                            borderRadius: "14px",
                                             background: "#ffffff",
-                                            boxShadow: "0 6px 18px rgba(0,0,0,0.18)",
+                                            boxShadow: "0 10px 24px rgba(0,0,0,0.28)",
                                           },
                                           children: {
                                             type: "img",
                                             props: {
                                               src: qrCode,
-                                              width: 44,
-                                              height: 44,
+                                              width: 100,
+                                              height: 100,
                                               style: {
                                                 objectFit: "contain",
                                               },
@@ -1732,7 +1770,7 @@ export function mountKudosRoutes(app, prisma) {
 
       const svg = await renderKudoPreviewSvg(kudo, getCardImagePalette("dark"));
 
-      const png = await svgToPng(svg);
+      const png = await svgToPng(svg, PREVIEW_IMAGE_SCALE);
       const buffer = Buffer.from(png);
 
       previewCache.set(cacheKey, buffer);
