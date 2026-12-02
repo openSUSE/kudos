@@ -148,6 +148,15 @@ SPDX-License-Identifier: Apache-2.0
       >
         {{ t('nav.events') }}
       </router-link>
+
+      <!-- 🛠️ Admin lives in the main menu, shown only to logged-in admins -->
+      <router-link
+        v-if="user?.role === 'ADMIN'"
+        to="/admin"
+        class="btn"
+      >
+        {{ t('nav.admin') }}
+      </router-link>
       </nav>
 
       <!-- 🌗 Theme + 🎵 sound always sit in the same spot, for everyone. -->
@@ -201,15 +210,6 @@ SPDX-License-Identifier: Apache-2.0
               <strong>{{ user.username }}</strong>
               <small>{{ t('nav.my_profile') }}</small>
             </span>
-          </router-link>
-
-          <router-link
-            v-if="user?.role === 'ADMIN'"
-            to="/admin"
-            class="profile-item"
-            @click="closeProfile"
-          >
-            {{ t('nav.admin') }}
           </router-link>
 
           <button type="button" class="profile-item profile-logout" @click="logout">
