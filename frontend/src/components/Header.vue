@@ -159,9 +159,8 @@ SPDX-License-Identifier: Apache-2.0
       </router-link>
       </nav>
 
-      <!-- 🌗 Theme + 🎵 sound always sit in the same spot, for everyone. -->
+      <!-- 🎵 Sound always sits in the same spot, for everyone. -->
       <div class="header-controls">
-        <ThemeToggle />
         <AudioToggle />
       </div>
 
@@ -231,7 +230,6 @@ import { useI18n } from 'vue-i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../store/auth.js";
-import ThemeToggle from "./ThemeToggle.vue";
 import AudioToggle from "./AudioToggle.vue";
 import { getAvatarUrl, handleAvatarError, matchSocialHandle } from "../utils/user.js";
 
@@ -1063,13 +1061,9 @@ nav {
     width: min(280px, calc(100vw - 24px));
   }
 
-  /* Theme + sound stay compact in the header row. */
+  /* Sound stays compact in the header row. */
   .header-controls {
     gap: 4px;
-  }
-
-  .header-controls .theme-toggle {
-    width: 40px;
   }
 
   .header-controls .audio-toggle {

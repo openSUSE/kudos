@@ -7,48 +7,18 @@ import App from "./App.vue";
 import { createAppRouter } from "./router/index.js";
 import { useAuthStore } from "./store/auth.js";
 
-import { ref, watch } from "vue";
 import "./assets/themes/pixel-background.css";
-import { defaultTheme } from "./utils/seasonalTheme.js";
+import "./assets/themes/theme-dark.css";
+import "./assets/themes/theme-winter.css";
+import { seasonalTheme } from "./utils/seasonalTheme.js";
 
-const themeModules = import.meta.glob("./assets/themes/theme-*.css");
-const availableThemes = Object.keys(themeModules).map((path) =>
-  path.match(/theme-(.+)\.css$/)[1]
-);
+// 🎨 There is no theme picker: the site is purple (dark), and winter from
+// November to February.
+document.documentElement.className = seasonalTheme();
 
-// Log discovered themes for debugging
-console.log("🎨 Discovered themes:", availableThemes);
-
-const theme = ref(getSavedTheme());
-
-async function loadTheme(name) {
-  if (!availableThemes.includes(name)) name = defaultTheme();
-
-  // Import only the selected theme’s CSS dynamically
-  await themeModules[`./assets/themes/theme-${name}.css`]?.();
-
-  document.documentElement.className = name;
-  saveTheme(name);
-}
-
-// Apply immediately & react to changes
-watch(theme, loadTheme, { immediate: true });
-
-// Global dev helper
-window.toggleTheme = () => {
-  const currentIndex = availableThemes.indexOf(theme.value);
-  theme.value = availableThemes[(currentIndex + 1) % availableThemes.length];
-};
-
-function getSavedTheme() {
-  const match = document.cookie.match(/theme=([^;]+)/);
-  return match ? match[1] : localStorage.getItem("theme") || defaultTheme();
-}
-
-function saveTheme(name) {
-  document.cookie = `theme=${name}; path=/; max-age=31536000`;
-  localStorage.setItem("theme", name);
-}
+// Forget the choice saved by the old theme toggle.
+document.cookie = "theme=; path=/; max-age=0";
+localStorage.removeItem("theme");
 
 import { i18n } from './i18n.js';
 
