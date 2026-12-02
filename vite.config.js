@@ -9,12 +9,11 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { normalizeLocalUrl } from "./backend/src/utils/localOrigins.js";
 
-export default defineConfig(({ mode }) => {
-  const rootDir = path.dirname(fileURLToPath(import.meta.url));
-  const env = { ...process.env, ...loadEnv(mode, rootDir, "") };
-
+// Dev server + API proxy. Only needed for `vite` (serve); a production build
+// must not depend on these origins, since hosting environments such as
+// Netlify may set them to values that are not full URLs.
+function devServerConfig(env, rootDir, apiBase) {
   env.VITE_DEV_SERVER ??= env.DEPLOY_PRIME_URL || env.URL || "http://localhost:5173";
-  env.VITE_API_BASE ??= "/api";
   env.BACKEND_ORIGIN ??= env.VITE_BACKEND_URL || "http://localhost:3000";
   env.CERT_KEY_PATH ??= "certs/localhost-key.pem";
   env.CERT_CRT_PATH ??= "certs/localhost.pem";
@@ -28,8 +27,6 @@ export default defineConfig(({ mode }) => {
   const backendUrl = new URL(normalizeLocalUrl(env.BACKEND_ORIGIN, { hasCertificates }));
   const FRONTEND_ORIGIN = frontendUrl.origin;
   const BACKEND_ORIGIN = backendUrl.origin;
-  const API_BASE = env.VITE_API_BASE;
-  const APP_TITLE = env.VITE_APP_TITLE || "openSUSE Kudos";
 
   if (configuredFrontend.protocol === "https:" && frontendUrl.protocol === "http:") {
     console.warn("⚠️ Local frontend certificates are missing; using HTTP for the Vite server.");
@@ -39,32 +36,42 @@ export default defineConfig(({ mode }) => {
   }
 
   console.log(`🌍 Frontend Origin: ${FRONTEND_ORIGIN}`);
-  console.log(`🔗 Proxying ${API_BASE} → ${BACKEND_ORIGIN}`);
+  console.log(`🔗 Proxying ${apiBase} → ${BACKEND_ORIGIN}`);
 
   const httpsOptions = hasCertificates
     ? { key: fs.readFileSync(certKeyPath), cert: fs.readFileSync(certCrtPath) }
     : false;
 
   return {
+    https: frontendUrl.protocol === "https:" ? httpsOptions : false,
+    host: "0.0.0.0",
+    port: Number(frontendUrl.port || 5173),
+    cors: {
+      origin: FRONTEND_ORIGIN,
+      credentials: true,
+    },
+    proxy: {
+      [apiBase]: {
+        target: BACKEND_ORIGIN,
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  };
+}
+
+export default defineConfig(({ command, mode }) => {
+  const rootDir = path.dirname(fileURLToPath(import.meta.url));
+  const env = { ...process.env, ...loadEnv(mode, rootDir, "") };
+
+  const API_BASE = env.VITE_API_BASE || "/api";
+  const APP_TITLE = env.VITE_APP_TITLE || "openSUSE Kudos";
+
+  return {
     root: "./frontend",
     envDir: rootDir,
     plugins: [vue()],
-    server: {
-      https: frontendUrl.protocol === "https:" ? httpsOptions : false,
-      host: "0.0.0.0",
-      port: Number(frontendUrl.port || 5173),
-      cors: {
-        origin: FRONTEND_ORIGIN,
-        credentials: true,
-      },
-      proxy: {
-        [API_BASE]: {
-          target: BACKEND_ORIGIN,
-          changeOrigin: true,
-          secure: false,
-        },
-      },
-    },
+    server: command === "serve" ? devServerConfig(env, rootDir, API_BASE) : undefined,
     build: {
       outDir: "../backend/public",
       emptyOutDir: true,
