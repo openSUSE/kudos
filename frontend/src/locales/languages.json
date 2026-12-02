@@ -11,6 +11,7 @@
   "hi": { "label": "हिन्दी", "icon": "🇮🇳" },
   "hu": { "label": "Magyar", "icon": "🇭🇺" },
   "id": { "label": "Bahasa Indonesia", "icon": "🇮🇩" },
+  "su": { "label": "Basa Sunda", "icon": "🇮🇩"},
   "it": { "label": "Italiano", "icon": "🇮🇹" },
   "ja": { "label": "日本語", "icon": "🇯🇵" },
   "ko": { "label": "한국어", "icon": "🇰🇷" },
