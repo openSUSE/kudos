@@ -67,31 +67,9 @@ const SHARE_PAGE_PALETTE = {
   buttonText: "#161126",
 };
 
-// Hardcoded per-theme card image palettes — must stay in sync with ThemeToggle.vue
+// Hardcoded card image palette — must stay in sync with theme-dark.css
 // (satori renders inline styles; CSS variables are not available inside generated images)
 const CARD_IMAGE_PALETTES = {
-  opensuse: {
-    outerBg: "#0c322c",
-    outerTint: "#7dc1ae",
-    outerTintOpacity: 0.08,
-    cardBg: "rgba(11, 46, 40, 0.56)",
-    cardBorder: "#7dc1ae",
-    divider: "rgba(125, 193, 174, 0.30)",
-    headingColor: "#7dc1ae",
-    subheadColor: "#bfe8e1",
-    messageBoxBg: "rgba(125, 193, 174, 0.05)",
-    messageBoxBorder: "rgba(125, 193, 174, 0.25)",
-    messageColor: "#ccedea",
-    metaColor: "#a5c7c3",
-    footerColor: "#a5c7c3",
-    footerDivider: "rgba(125, 193, 174, 0.20)",
-    avatarBorder: "#7dc1ae",
-    avatarDivider: "rgba(125, 193, 174, 0.65)",
-    categoryColor: "#bfe8e1",
-    qrBorder: "rgba(125, 193, 174, 0.30)",
-    qrDark: "#0f4030",
-    qrLight: "#eefaf4",
-  },
   dark: {
     outerBg: "#2c254a",
     outerTint: "#a498ff",
@@ -114,28 +92,6 @@ const CARD_IMAGE_PALETTES = {
     qrBorder: "rgba(164, 152, 255, 0.25)",
     qrDark: "#32285c",
     qrLight: "#f4f1ff",
-  },
-  light: {
-    outerBg: "#ecfff8",
-    outerTint: "#4d7d86",
-    outerTintOpacity: 0.045,
-    cardBg: "rgba(255, 255, 255, 0.58)",
-    cardBorder: "#4d7d86",
-    divider: "rgba(12, 50, 44, 0.12)",
-    headingColor: "#4d7d86",
-    subheadColor: "#123f38",
-    messageBoxBg: "rgba(240, 249, 245, 0.78)",
-    messageBoxBorder: "rgba(12, 50, 44, 0.12)",
-    messageColor: "#0c322c",
-    metaColor: "#123f38",
-    footerColor: "#0f4030",
-    footerDivider: "rgba(12, 50, 44, 0.12)",
-    avatarBorder: "#4d7d86",
-    avatarDivider: "rgba(77, 125, 134, 0.65)",
-    categoryColor: "#123f38",
-    qrBorder: "rgba(12, 50, 44, 0.15)",
-    qrDark: "#1c5a53",
-    qrLight: "#f3fbf8",
   },
 };
 
