@@ -43,7 +43,7 @@
 # Build environment
 # ─────────────────────────────────────────────
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
   PRISMA_CLIENT_ENGINE_TYPE = "binary"
   NPM_FLAGS = "--include=dev"
 

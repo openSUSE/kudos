@@ -1,3 +1,4 @@
+
 // backend/src/services/activityPipeline.js
 // SPDX-License-Identifier: Apache-2.0
 
@@ -22,7 +23,7 @@ export function setupActivityPipeline(prisma) {
   console.log("⚡ Activity pipeline initialized");
 
   // Listen for all activity events
-  eventBus.on("activity", async (event) => {
+  const listener = async (event) => {
     try {
       if (!event || !event.type) {
         console.warn("⚠️ Invalid activity event:", event);
@@ -54,39 +55,60 @@ export function setupActivityPipeline(prisma) {
     } catch (err) {
       console.error("💥 Activity pipeline error:", err);
     }
-  });
+  };
+
+  eventBus.on("activity", listener);
+  return () => eventBus.off("activity", listener);
 }
 
 // Kudos Notification Handler
 async function handleKudosEvent(prisma, payload) {
-  const {
-    from,
-    to,
-    category,
-    message,
-    createdAt,
-    permalink,
-  } = payload;
+  const { from, to, permalink } = payload;
 
-  const { user: resolved, ambiguous } = await resolveUserByUsername(prisma, to);
-  const user = ambiguous || !resolved
-    ? null
-    : { id: resolved.id, email: resolved.email };
+  const recipients = [
+    ...new Set(
+      (Array.isArray(to) ? to : [to])
+        .filter(
+          (recipient) =>
+            typeof recipient === "string" && recipient.trim()
+        )
+        .map((recipient) => recipient.trim())
+    ),
+  ];
 
-  if (!user) {
-    console.warn(`⚠️ Kudos recipient not found: ${to}`);
-    return;
+  const notifiedUserIds = new Set();
+
+  for (const recipient of recipients) {
+    const { user: resolved, ambiguous } =
+      await resolveUserByUsername(prisma, recipient);
+
+    const user = ambiguous || !resolved
+      ? null
+      : { id: resolved.id };
+
+    if (!user) {
+      console.warn(
+        `⚠️ Kudos recipient not found or ambiguous: ${recipient}`
+      );
+      continue;
+    }
+
+    // Avoid duplicate notifications for aliases of the same account.
+    if (notifiedUserIds.has(user.id)) {
+      continue;
+    }
+
+    await sendNotification(prisma, {
+      userId: user.id,
+      message: `💚 You received kudos from ${from}!`,
+      type: "kudos",
+      link: permalink,
+    });
+
+    notifiedUserIds.add(user.id);
+
+    console.log(`📨 Kudos notification delivered → ${recipient}`);
   }
-
-  // In-app notification; kudos-notify sends the email
-  await sendNotification(prisma, {
-    userId: user.id,
-    message: `💚 You received kudos from ${from}!`,
-    type: "kudos",
-    link: permalink,
-  });
-
-  console.log(`📨 Kudos notification delivered → ${to}`);
 }
 
 // Badge Notification Handler
@@ -102,7 +124,9 @@ async function handleBadgeEvent(prisma, payload) {
     shareText,
   } = payload;
 
-  const { user: resolved, ambiguous } = await resolveUserByUsername(prisma, username);
+  const { user: resolved, ambiguous } =
+    await resolveUserByUsername(prisma, username);
+
   const user = ambiguous || !resolved
     ? null
     : { id: resolved.id, email: resolved.email };
@@ -126,7 +150,9 @@ async function handleBadgeEvent(prisma, payload) {
 async function handleFollowEvent(prisma, payload) {
   const { follower, targetUser, permalink } = payload;
 
-  const { user: resolved, ambiguous } = await resolveUserByUsername(prisma, targetUser);
+  const { user: resolved, ambiguous } =
+    await resolveUserByUsername(prisma, targetUser);
+
   const user = ambiguous || !resolved
     ? null
     : { id: resolved.id, email: resolved.email };
