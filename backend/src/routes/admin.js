@@ -5,6 +5,11 @@ import express from "express";
 import crypto from "crypto";
 import { eventBus } from "./now.js"; // optional — used to broadcast admin changes
 import { teamPagePath } from "./teams.js";
+import {
+  addConfirmedUsernameAlias,
+  resolveUserByUsername,
+  sendAmbiguousUsername,
+} from "../utils/userLookup.js";
 
 export function mountAdminRoutes(app, prisma) {
   const router = express.Router();
@@ -199,6 +204,10 @@ export function mountAdminRoutes(app, prisma) {
         return res.status(400).json({ error: "Missing username or role" });
       }
 
+      const { user: existing, ambiguous } = await resolveUserByUsername(prisma, username);
+      if (ambiguous) return sendAmbiguousUsername(res);
+      if (existing) return res.status(409).json({ error: "Username already exists" });
+
       const data = {
         username,
         email,
@@ -218,6 +227,32 @@ export function mountAdminRoutes(app, prisma) {
         return res.status(409).json({ error: "Username already exists" });
       }
       res.status(500).json({ error: "Failed to create user" });
+    }
+  });
+
+  // ==========================================================
+  // ➕ POST /api/admin/user-aliases — explicitly map a confirmed alias
+  // ==========================================================
+  router.post("/user-aliases", isAdmin, async (req, res) => {
+    if (req.body?.confirmedSamePerson !== true) {
+      return res.status(400).json({ error: "Explicit same-person confirmation is required" });
+    }
+
+    try {
+      const alias = await addConfirmedUsernameAlias(prisma, {
+        username: req.body.username,
+        canonicalUserId: Number(req.body.canonicalUserId),
+        sourceUserId: req.body.sourceUserId == null ? null : Number(req.body.sourceUserId),
+        confirmedBy: req.currentUser.username,
+      });
+      res.status(201).json(alias);
+    } catch (err) {
+      if (err.code?.startsWith("ALIAS_") || err.code === "INVALID_ALIAS") {
+        const status = err.code === "ALIAS_USER_NOT_FOUND" ? 404 : 409;
+        return res.status(status).json({ error: err.message, code: err.code });
+      }
+      console.error("💥 Failed to add confirmed username alias:", err);
+      res.status(500).json({ error: "Failed to add username alias" });
     }
   });
 

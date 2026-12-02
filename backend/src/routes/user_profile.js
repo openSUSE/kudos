@@ -3,6 +3,7 @@
 
 import express from "express";
 import { sanitizeUser } from "../utils/user.js";
+import { resolveUserByUsername, sendAmbiguousUsername } from "../utils/userLookup.js";
 
 export function mountUserProfileRoutes(app, prisma) {
   const router = express.Router();
@@ -15,8 +16,14 @@ export function mountUserProfileRoutes(app, prisma) {
       // ────────────────────────────────────────────────
       // 🔍 Fetch base user record
       // ────────────────────────────────────────────────
-      const user = await prisma.user.findUnique({
-        where: { username },
+      const { user, userIds, ambiguous } = await resolveUserByUsername(prisma, username);
+      if (ambiguous) return sendAmbiguousUsername(res);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const profileUser = await prisma.user.findUnique({
+        where: { id: user.id },
         select: {
           id: true,
           username: true,
@@ -30,50 +37,48 @@ export function mountUserProfileRoutes(app, prisma) {
         },
       });
 
-      if (!user) {
-        return res.status(404).json({ error: "User not found" });
-      }
-
       // ────────────────────────────────────────────────
       // 📊 Parallel stats lookup
       // ────────────────────────────────────────────────
-      const [receivedKudos, givenKudos, earnedBadges] = await Promise.all([
-        // Kudos received (via join table)
-        prisma.kudosRecipient.count({
-          where: { userId: user.id },
+      const [receivedRows, givenKudos, badgeRows] = await Promise.all([
+        prisma.kudosRecipient.findMany({
+          where: { userId: { in: userIds } },
+          select: { kudosId: true },
         }),
-
-        // Kudos given directly by this user
-        prisma.kudos.count({
-          where: { fromUserId: user.id },
-        }),
-
-        // Badges earned
-        prisma.userBadge.count({
-          where: { userId: user.id },
+        prisma.kudos.count({ where: { fromUserId: { in: userIds } } }),
+        prisma.userBadge.findMany({
+          where: { userId: { in: userIds } },
+          select: { badgeId: true },
         }),
       ]);
+      const receivedKudos = new Set(receivedRows.map((row) => row.kudosId)).size;
+      const earnedBadges = new Set(badgeRows.map((row) => row.badgeId)).size;
 
       // ────────────────────────────────────────────────
       // 🏅 Fetch recent badges (last 30 days)
       // ────────────────────────────────────────────────
       const recentBadges = await prisma.userBadge.findMany({
         where: {
-          userId: user.id,
+          userId: { in: userIds },
           grantedAt: {
             gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // last 30 days
           },
         },
         include: { badge: true },
         orderBy: { grantedAt: "desc" },
-        take: 10,
       });
+      const seenRecentBadgeIds = new Set();
+      const uniqueRecentBadges = recentBadges.filter((award) => {
+        if (seenRecentBadgeIds.has(award.badgeId)) return false;
+        seenRecentBadgeIds.add(award.badgeId);
+        return true;
+      }).slice(0, 10);
 
       // ────────────────────────────────────────────────
       // 💚 Fetch recent kudos received
       // ────────────────────────────────────────────────
       const recentKudos = await prisma.kudosRecipient.findMany({
-        where: { userId: user.id },
+        where: { userId: { in: userIds } },
         include: {
           kudos: {
             include: {
@@ -83,24 +88,26 @@ export function mountUserProfileRoutes(app, prisma) {
           },
         },
         orderBy: { kudos: { createdAt: "desc" } },
-        take: 10,
       });
+      const uniqueRecentKudos = [...new Map(
+        recentKudos.map((recipient) => [recipient.kudos.id, recipient])
+      ).values()].slice(0, 10);
 
       // ────────────────────────────────────────────────
       // 🧹 Clean and return everything
       // ────────────────────────────────────────────────
       const profile = {
-        user: sanitizeUser(user),
+        user: sanitizeUser(profileUser),
         stats: {
           receivedKudos,
           givenKudos,
           earnedBadges,
         },
-        recentBadges: recentBadges.map((b) => ({
+        recentBadges: uniqueRecentBadges.map((b) => ({
           ...b.badge,
           grantedAt: b.grantedAt,
         })),
-        recentKudos: recentKudos.map((r) => ({
+        recentKudos: uniqueRecentKudos.map((r) => ({
           id: r.kudos.id,
           slug: r.kudos.slug,
           message: r.kudos.message,

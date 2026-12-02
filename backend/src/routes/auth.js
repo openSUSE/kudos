@@ -6,6 +6,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import { Issuer, generators } from "openid-client";
 import { isAdminUser } from "../utils/user.js";
+import { resolveLoginUser, resolveUserByEmail } from "../utils/userLookup.js";
 
 /**
  * Mounts authentication routes (LOCAL or OIDC) on the Express app.
@@ -23,6 +24,13 @@ export async function mountAuth(app, prisma) {
       req.currentUser = await prisma.user.findUnique({
         where: { id: req.session.userId },
       });
+      if (req.currentUser && prisma.userAlias) {
+        const sourceAlias = await prisma.userAlias.findUnique({
+          where: { sourceUserId: req.currentUser.id },
+          include: { canonicalUser: true },
+        });
+        if (sourceAlias?.canonicalUser) req.currentUser = sourceAlias.canonicalUser;
+      }
       res.locals.currentUser = req.currentUser;
     } else {
       req.currentUser = null;
@@ -152,7 +160,18 @@ export async function mountAuth(app, prisma) {
         normalizeClaim(userinfo.name) ||
         normalizeClaim([givenName, familyName].filter(Boolean).join(" "));
 
-      let user = await prisma.user.findUnique({ where: { username } });
+      const loginMatch = await resolveLoginUser(prisma, {
+        username,
+        email: userinfo.email,
+        emailVerified: userinfo.email_verified,
+      });
+      let user = loginMatch.user;
+      const matchedByVerifiedEmail = loginMatch.matchedByVerifiedEmail;
+      if (loginMatch.conflict) {
+        return res.redirect(
+          `${getFrontendBase()}/?error=${loginMatch.conflict}&username=${encodeURIComponent(username)}`
+        );
+      }
 
       // Teams and bots are User rows but not people's accounts. Binding the
       // session to one would hand the signing-in human whatever that row owns,
@@ -181,10 +200,18 @@ export async function mountAuth(app, prisma) {
         });
         if (isAdmin) console.log(`👑 Created ADMIN user: ${username}`);
       } else {
+        let email = user.email;
+        if (userinfo.email && !matchedByVerifiedEmail) {
+          const emailMatch = await resolveUserByEmail(prisma, userinfo.email);
+          if (!emailMatch.matches || emailMatch.user?.id === user.id) {
+            email = userinfo.email;
+          }
+        }
+
         await prisma.user.update({
           where: { id: user.id },
           data: {
-            email: userinfo.email || user.email,
+            email,
             fullName: fullName || user.fullName,
             givenName: givenName || user.givenName,
             familyName: familyName || user.familyName,
@@ -203,6 +230,23 @@ export async function mountAuth(app, prisma) {
         res.redirect(`${frontendBase}${returnTo}`);
       });
     } catch (e) {
+      if (e.code === "P2002") {
+        const raced = await resolveLoginUser(prisma, {
+          username,
+          email: userinfo.email,
+          emailVerified: userinfo.email_verified,
+        });
+        if (raced.user && !raced.conflict && raced.user.role !== "TEAM" && raced.user.role !== "BOT") {
+          const user = raced.user;
+          req.session.userId = user.id;
+          const returnTo = safeReturnTo(req.session.returnTo) || `/user/${user.username}`;
+          delete req.session.returnTo;
+          return req.session.save(() => res.redirect(`${getFrontendBase()}${returnTo}`));
+        }
+        return res.redirect(
+          `${getFrontendBase()}/?error=${raced.conflict || "username_conflict"}&username=${encodeURIComponent(username)}`
+        );
+      }
       console.error("💥 OIDC callback error:", e);
       next(e);
     }

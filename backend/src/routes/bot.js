@@ -5,6 +5,7 @@ import express from "express";
 import crypto from "crypto";
 import { botAuth } from "../middleware/botAuth.js";
 import { grantBadge } from "../utils/grantBadge.js";
+import { resolveUserByUsername, sendAmbiguousUsername } from "../utils/userLookup.js";
 
 export function mountBotRoutes(app, prisma) {
   const router = express.Router();
@@ -29,6 +30,10 @@ export function mountBotRoutes(app, prisma) {
     const assignedRole = "USER";
 
     try {
+      const { user: existing, ambiguous } = await resolveUserByUsername(prisma, username);
+      if (ambiguous) return sendAmbiguousUsername(res);
+      if (existing) return res.status(409).json({ error: "Username already exists" });
+
       const user = await prisma.user.create({
         data: { username, email, fullName, givenName, familyName, role: assignedRole },
       });
@@ -53,7 +58,9 @@ export function mountBotRoutes(app, prisma) {
     if (!username || !badgeCode)
       return res.status(400).json({ error: "Missing username or badgeCode" });
 
-    let user = await prisma.user.findUnique({ where: { username } });
+    const resolved = await resolveUserByUsername(prisma, username);
+    if (resolved.ambiguous) return sendAmbiguousUsername(res);
+    let user = resolved.user;
 
     if (!user) {
       if (!autoCreate) {
@@ -73,8 +80,10 @@ export function mountBotRoutes(app, prisma) {
         console.log(`🤖 Bot ${req.botUser.username} auto-created user '${username}' with role ${assignedRole}`);
       } catch (err) {
         if (err.code === "P2002") {
-          // Race condition: user was created between the findUnique and create
-          user = await prisma.user.findUnique({ where: { username } });
+          // Race condition: user was created between the lookup and create.
+          const raced = await resolveUserByUsername(prisma, username);
+          if (raced.ambiguous) return sendAmbiguousUsername(res);
+          user = raced.user;
         } else {
           console.error("💥 Bot failed to auto-create user:", err);
           return res.status(500).json({ error: "Failed to auto-create user" });

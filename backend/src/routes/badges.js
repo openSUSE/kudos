@@ -5,6 +5,7 @@
 import express from "express";
 import { adminOrBotAuth } from "../middleware/adminOrBotAuth.js";
 import { sanitizeUser } from "../utils/user.js";
+import { resolveUserByUsername, sendAmbiguousUsername } from "../utils/userLookup.js";
 import {
   grantBadge,
   getBaseUrl,
@@ -412,15 +413,13 @@ export function mountBadgesRoutes(app, prisma) {
   // ---------------------------------------------------------------
   router.get("/user/:username", async (req, res) => {
     try {
-      const user = await prisma.user.findUnique({
-        where: { username: req.params.username },
-        select: { id: true, username: true },
-      });
+      const { user, userIds, ambiguous } = await resolveUserByUsername(prisma, req.params.username);
+      if (ambiguous) return sendAmbiguousUsername(res);
 
       if (!user) return res.status(404).json({ error: "User not found" });
 
       const userBadges = await prisma.userBadge.findMany({
-        where: { userId: user.id },
+        where: { userId: { in: userIds } },
         include: {
           badge: {
             select: {
@@ -434,9 +433,15 @@ export function mountBadgesRoutes(app, prisma) {
         orderBy: { grantedAt: "desc" },
       });
 
+      const seenBadgeIds = new Set();
+      const uniqueAwards = userBadges.filter((award) => {
+        if (seenBadgeIds.has(award.badgeId)) return false;
+        seenBadgeIds.add(award.badgeId);
+        return true;
+      });
       const baseUrl = getBaseUrl();
 
-      res.json(userBadges.map((ub) => ({
+      res.json(uniqueAwards.map((ub) => ({
         ...ub.badge,
         grantedAt: ub.grantedAt,
         permalink: buildBadgeAchievementPermalink(baseUrl, ub.badge.slug, user.username),
@@ -458,10 +463,12 @@ export function mountBadgesRoutes(app, prisma) {
     }
 
     try {
-      const [user, badge] = await Promise.all([
-        prisma.user.findUnique({ where: { username } }),
+      const [{ user, ambiguous }, badge] = await Promise.all([
+        resolveUserByUsername(prisma, username),
         prisma.badge.findUnique({ where: { slug: badgeSlug } }),
       ]);
+
+      if (ambiguous) return sendAmbiguousUsername(res);
 
       if (!user || !badge)
         return res.status(404).json({ error: "User or badge not found" });

@@ -16,6 +16,7 @@
 
 import { eventBus } from "../routes/now.js";
 import { sendNotification } from "./notify.js";
+import { resolveUserByUsername } from "../utils/userLookup.js";
 
 export function setupActivityPipeline(prisma) {
   console.log("⚡ Activity pipeline initialized");
@@ -67,10 +68,10 @@ async function handleKudosEvent(prisma, payload) {
     permalink,
   } = payload;
 
-  const user = await prisma.user.findUnique({
-    where: { username: to },
-    select: { id: true, email: true },
-  });
+  const { user: resolved, ambiguous } = await resolveUserByUsername(prisma, to);
+  const user = ambiguous || !resolved
+    ? null
+    : { id: resolved.id, email: resolved.email };
 
   if (!user) {
     console.warn(`⚠️ Kudos recipient not found: ${to}`);
@@ -101,10 +102,10 @@ async function handleBadgeEvent(prisma, payload) {
     shareText,
   } = payload;
 
-  const user = await prisma.user.findUnique({
-    where: { username },
-    select: { id: true, email: true },
-  });
+  const { user: resolved, ambiguous } = await resolveUserByUsername(prisma, username);
+  const user = ambiguous || !resolved
+    ? null
+    : { id: resolved.id, email: resolved.email };
 
   if (!user) {
     console.warn(`⚠️ Badge recipient not found: ${username}`);
@@ -125,10 +126,10 @@ async function handleBadgeEvent(prisma, payload) {
 async function handleFollowEvent(prisma, payload) {
   const { follower, targetUser, permalink } = payload;
 
-  const user = await prisma.user.findUnique({
-    where: { username: targetUser },
-    select: { id: true, email: true },
-  });
+  const { user: resolved, ambiguous } = await resolveUserByUsername(prisma, targetUser);
+  const user = ambiguous || !resolved
+    ? null
+    : { id: resolved.id, email: resolved.email };
 
   if (!user) {
     console.warn(`⚠️ Follow target not found: ${targetUser}`);

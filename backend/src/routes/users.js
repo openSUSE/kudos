@@ -5,6 +5,7 @@
 import express from "express";
 import { getAvatarUrl, sanitizeUser } from "../utils/user.js";
 import { optionalBotAuth } from "../middleware/botAuth.js";
+import { resolveUserByUsername, sendAmbiguousUsername } from "../utils/userLookup.js";
 
 const SUPPORTED_SOCIAL_NETWORKS = [
   "matrix",
@@ -33,6 +34,23 @@ function buildSocialHandlesPayload(username, rows) {
       updatedAt: row?.updatedAt || null,
     };
   });
+}
+
+function selectAliasSocialHandles(rows, canonicalUserId) {
+  const byNetwork = new Map();
+  for (const row of rows) {
+    const existing = byNetwork.get(row.network);
+    const rowIsCanonical = row.userId === canonicalUserId;
+    const existingIsCanonical = existing?.userId === canonicalUserId;
+    if (
+      !existing ||
+      (rowIsCanonical && !existingIsCanonical) ||
+      (rowIsCanonical === existingIsCanonical && row.updatedAt > existing.updatedAt)
+    ) {
+      byNetwork.set(row.network, row);
+    }
+  }
+  return [...byNetwork.values()];
 }
 
 export function mountUserRoutes(app, prisma) {
@@ -105,18 +123,17 @@ export function mountUserRoutes(app, prisma) {
     try {
       const { username } = req.params;
 
-      const user = await prisma.user.findUnique({
-        where: { username },
-        select: { id: true, username: true },
-      });
+      const { user, userIds, ambiguous } = await resolveUserByUsername(prisma, username);
+      if (ambiguous) return sendAmbiguousUsername(res);
 
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
 
       const rows = await prisma.userSocialHandle.findMany({
-        where: { userId: user.id },
+        where: { userId: { in: userIds } },
         select: {
+          userId: true,
           network: true,
           handle: true,
           updatedAt: true,
@@ -125,7 +142,10 @@ export function mountUserRoutes(app, prisma) {
 
       res.json({
         username: user.username,
-        handles: buildSocialHandlesPayload(user.username, rows),
+        handles: buildSocialHandlesPayload(
+          user.username,
+          selectAliasSocialHandles(rows, user.id)
+        ),
       });
     } catch (err) {
       console.error("💥 Failed to fetch user social handles:", err);
@@ -227,21 +247,16 @@ export function mountUserRoutes(app, prisma) {
   router.get("/:username/social-handles", optionalBotAuth(prisma), async (req, res) => {
     try {
       const { username } = req.params;
-      const user = await prisma.user.findUnique({
-        where: { username },
-        select: {
-          id: true,
-          username: true,
-        },
-      });
-
+      const { user, userIds, ambiguous } = await resolveUserByUsername(prisma, username);
+      if (ambiguous) return sendAmbiguousUsername(res);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
 
       const rows = await prisma.userSocialHandle.findMany({
-        where: { userId: user.id },
+        where: { userId: { in: userIds } },
         select: {
+          userId: true,
           network: true,
           handle: true,
           updatedAt: true,
@@ -250,7 +265,10 @@ export function mountUserRoutes(app, prisma) {
 
       res.json({
         username: user.username,
-        handles: buildSocialHandlesPayload(user.username, rows),
+        handles: buildSocialHandlesPayload(
+          user.username,
+          selectAliasSocialHandles(rows, user.id)
+        ),
       });
     } catch (err) {
       console.error("💥 Failed to fetch social handles:", err);
@@ -262,31 +280,36 @@ export function mountUserRoutes(app, prisma) {
   router.get("/:username", optionalBotAuth(prisma), async (req, res) => {
     try {
       const { username } = req.params;
-      const user = await prisma.user.findUnique({
-        where: { username },
-        select: {
-          id: true,
-          username: true,
-          fullName: true,
-          givenName: true,
-          familyName: true,
-          email: true, // internal use only
-          role: true,
-          avatarUrl: true,
-          kudosGiven: true,
-        },
-      });
-
+      const { user, userIds, ambiguous } = await resolveUserByUsername(prisma, username);
+      if (ambiguous) return sendAmbiguousUsername(res);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
 
+      const [publicUser, kudosGiven] = await Promise.all([
+        prisma.user.findUnique({
+          where: { id: user.id },
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            givenName: true,
+            familyName: true,
+            email: true, // internal use only
+            role: true,
+            avatarUrl: true,
+          },
+        }),
+        prisma.kudos.findMany({ where: { fromUserId: { in: userIds } } }),
+      ]);
+      publicUser.kudosGiven = kudosGiven;
+
       // if authenticated, return full user object
       if (req.currentUser || req.botUser) {
-        return res.json({ ...user, avatarUrl: getAvatarUrl(user) });
+        return res.json({ ...publicUser, avatarUrl: getAvatarUrl(publicUser) });
       }
 
-      res.json(sanitizeUser({ ...user, avatarUrl: getAvatarUrl(user) }));
+      res.json(sanitizeUser({ ...publicUser, avatarUrl: getAvatarUrl(publicUser) }));
     } catch (err) {
       console.error("💥 Failed to fetch user:", err);
       res.status(500).json({ error: "Failed to fetch user" });

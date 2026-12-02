@@ -10,6 +10,7 @@ import QRCode from "qrcode";
 import fetch from "node-fetch";
 import { svgToPng } from "../utils/image.js";
 import { sanitizeUser, getAvatarUrl } from "../utils/user.js";
+import { resolveUserByUsername, sendAmbiguousUsername } from "../utils/userLookup.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -1327,13 +1328,15 @@ export function mountKudosRoutes(app, prisma) {
       }
 
       if (from) {
-        const u = await prisma.user.findUnique({ where: { username: from } });
-        if (u) filters.fromUserId = u.id;
+        const { user, userIds, ambiguous } = await resolveUserByUsername(prisma, from);
+        if (ambiguous) return sendAmbiguousUsername(res);
+        if (user) filters.fromUserId = { in: userIds };
       }
 
       if (to) {
-        const u = await prisma.user.findUnique({ where: { username: to } });
-        if (u) filters.recipients = { some: { userId: u.id } };
+        const { user, userIds, ambiguous } = await resolveUserByUsername(prisma, to);
+        if (ambiguous) return sendAmbiguousUsername(res);
+        if (user) filters.recipients = { some: { userId: { in: userIds } } };
       }
 
       const [items, total] = await Promise.all([
@@ -1430,7 +1433,8 @@ export function mountKudosRoutes(app, prisma) {
   router.get("/user/:username", async (req, res) => {
     try {
       const { username } = req.params;
-      const user = await prisma.user.findUnique({ where: { username } });
+      const { user, userIds, ambiguous } = await resolveUserByUsername(prisma, username);
+      if (ambiguous) return sendAmbiguousUsername(res);
 
       if (!user) {
         return res.status(404).json({ error: "User not found" });
@@ -1439,7 +1443,7 @@ export function mountKudosRoutes(app, prisma) {
       const kudos = await prisma.kudos.findMany({
         where: {
           recipients: {
-            some: { userId: user.id },
+            some: { userId: { in: userIds } },
           },
         },
         include: {
@@ -1452,7 +1456,8 @@ export function mountKudosRoutes(app, prisma) {
         orderBy: { createdAt: "desc" },
       });
 
-      const sanitizedKudos = kudos.map(kudo => ({
+      const uniqueKudos = [...new Map(kudos.map((kudo) => [kudo.id, kudo])).values()];
+      const sanitizedKudos = uniqueKudos.map(kudo => ({
         ...kudo,
         fromUser: sanitizeUser(kudo.fromUser),
         recipients: kudo.recipients.map(r => ({ ...r, user: sanitizeUser(r.user) }))
@@ -1509,12 +1514,19 @@ export function mountKudosRoutes(app, prisma) {
       }
 
       // Fetch all recipient users
-      const toUsers = await prisma.user.findMany({
-        where: { username: { in: toUsernames } },
-      });
-
-      if (toUsers.length !== toUsernames.length) {
-        return res.status(404).json({ error: "One or more recipients not found" });
+      const toUsers = [];
+      const recipientIds = new Set();
+      for (const username of toUsernames) {
+        const { user, ambiguous } = await resolveUserByUsername(prisma, username);
+        if (ambiguous) return sendAmbiguousUsername(res);
+        if (!user) {
+          return res.status(404).json({ error: "One or more recipients not found" });
+        }
+        if (recipientIds.has(user.id)) {
+          return res.status(400).json({ error: "A recipient was specified more than once" });
+        }
+        recipientIds.add(user.id);
+        toUsers.push(user);
       }
 
       // Validate: no self-recognition

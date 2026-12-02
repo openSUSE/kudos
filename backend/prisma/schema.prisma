@@ -55,11 +55,31 @@ model User {
   followers Follow[] @relation("UserFollows")   // Users who follow THIS user
   following Follow[] @relation("UserFollowing") // Users THIS user follows
   socialHandles UserSocialHandle[]
+  canonicalAliases UserAlias[] @relation("CanonicalUserAliases")
+  sourceAlias UserAlias? @relation("SourceUserAlias")
 
   teamProfile     TeamProfile? @relation("TeamAccount")   // set when role = TEAM
   teamRoster      TeamMember[] @relation("TeamMemberTeam") // members OF this team
   teamMemberships TeamMember[] @relation("TeamMemberUser") // teams THIS user is in
   teamBadges      Badge[]      @relation("TeamBadge")      // badges bound to this team
+}
+
+// A username confirmed by an administrator to identify a canonical user.
+// Existing source users stay in place so their recognition and relationships
+// remain attached to their original IDs; APIs can query all IDs in the alias
+// group. This is not an automatic username or email merge.
+model UserAlias {
+  id              Int      @id @default(autoincrement())
+  username        String   @unique
+  canonicalUserId Int
+  sourceUserId    Int?     @unique
+  confirmedBy     String
+  confirmedAt     DateTime @default(now())
+
+  canonicalUser User  @relation("CanonicalUserAliases", fields: [canonicalUserId], references: [id], onDelete: Restrict)
+  sourceUser    User? @relation("SourceUserAlias", fields: [sourceUserId], references: [id], onDelete: Restrict)
+
+  @@index([canonicalUserId])
 }
 
 // Extra attributes for a User with role = TEAM.
