@@ -171,7 +171,7 @@
     "badges": {
         "title": "Lencana openSUSE",
         "subtitle": "Tingali sedaya lencana openSUSE Kudos — ngrayakaken kontribusi lan capaian!",
-        "toggle_default": "Tampilan gawan — namung lencana panjenengan ingkang mawi warni",
+        "toggle_default": "Tampilan gawan — namung lencana panjenengan ingkang wonten warnanipun",
         "toggle_full_color": "Tedahaken sedaya lencana kanthi warni kebak",
         "loading": "Ngemot lencana...",
         "no_badges": "Dereng wonten lencana ingkang kapanggih. Dadosa ingkang sepindhah pikantuk!"
@@ -288,7 +288,7 @@
         "loading": "Ngemot…",
         "not_found": "Tautan adicara punika mboten wonten. Priksa malih bilih sampeyan sampun ngetik kanthi persis kados ingkang katingal.",
         "at_event": "Wonten ing {event}",
-        "login_intro": "Mlebet kanthi akun openSUSE panjenengan kangge ngeklaim lencana punika. Dereng gadhah akun? Panjenengan saged ndamel akun ing kaca salajengipun.",
+        "login_intro": "Mlebet ngangge akun openSUSE panjenengan kangge ngeklaim lencana punika. Dereng gadhah akun? Panjenengan saged ndamel akun ing halaman salajengipun.",
         "login_button": "Mlebet utawi ndaftar",
         "keeps_working": "Ndhaftar mbetahaken wekdal sawetawis menit. Menawi sampeyan mbikak wonten ing peramban sanes, bikak kemawon tautan punika malih. Tautan punika taksih saged dipungunakaken ngantos {end}.",
         "claiming": "Mendhet lencana sampeyan…",
