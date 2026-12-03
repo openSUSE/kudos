@@ -17,7 +17,12 @@
     "notifications": {
         "dismiss": "Tutup",
         "loading": "Ngenteni woro - woro",
-        "load_error": "Mboten saged ngemot serat kabar"
+        "load_error": "Mboten saged ngemot serat kabar",
+        "retry": "Cobi diwulang malih",
+        "read": "Diwoco",
+        "unread": "Durung diwoco",
+        "open": "Menga",
+        "mark_read": "Sampun di woco"
     },
     "teams": {
         "title": "Tim",
