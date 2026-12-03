@@ -11,10 +11,13 @@
         "teams_waiting": "Wonten 1 uleman utawi panyuwunan gabung ingkang nengga panjenengan | Wonten {count} uleman utawi panyuwunan gabung ingkang nengga panjenengan",
         "logout": "Medal",
         "login": "Mlebet",
-        "my_profile": "Profil Kula"
+        "my_profile": "Profil Kula",
+        "notifications": "Woro - woro"
     },
     "notifications": {
-        "dismiss": "Tutup"
+        "dismiss": "Tutup",
+        "loading": "Ngenteni woro - woro",
+        "load_error": "Mboten saged ngemot serat kabar"
     },
     "teams": {
         "title": "Tim",
