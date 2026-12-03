@@ -22,7 +22,9 @@
         "read": "Diwoco",
         "unread": "Durung diwoco",
         "open": "Menga",
-        "mark_read": "Sampun di woco"
+        "mark_read": "Sampun di woco",
+        "mark_all_read": "Waos sedaya pesen",
+        "saving": "Disimpen.."
     },
     "teams": {
         "title": "Tim",
