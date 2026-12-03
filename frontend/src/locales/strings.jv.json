@@ -12,19 +12,24 @@
         "logout": "Medal",
         "login": "Mlebet",
         "my_profile": "Profil Kula",
-        "notifications": "Woro - woro"
+        "notifications": "Pawartos"
     },
     "notifications": {
         "dismiss": "Tutup",
-        "loading": "Ngenteni woro - woro",
-        "load_error": "Mboten saged ngemot serat kabar",
-        "retry": "Cobi diwulang malih",
-        "read": "Diwoco",
-        "unread": "Durung diwoco",
-        "open": "Menga",
-        "mark_read": "Sampun di woco",
-        "mark_all_read": "Waos sedaya pesen",
-        "saving": "Disimpen.."
+        "loading": "Ngemot pawartos…",
+        "load_error": "Mboten saged ngemot pawartosipun jenengan.",
+        "retry": "Cobi malih",
+        "read": "Sampun diwaos",
+        "unread": "Dereng diwaos",
+        "open": "Bikak",
+        "mark_read": "Tandhani sampun diwaos",
+        "mark_all_read": "Tandhani sadaya sampun diwaos",
+        "saving": "Nyimpen…",
+        "title": "Pawartos",
+        "intro": "Riwayat pawartos jenengan, paling enggal piyambak rumiyin.",
+        "empty": "Sampeyan dereng gadhah pawartos punapa-punapa.",
+        "update_error": "Mboten saged nganyari pawartos punika.",
+        "list_label": "Riwayat pawartos"
     },
     "teams": {
         "title": "Tim",
