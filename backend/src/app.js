@@ -51,11 +51,16 @@ const CERT_KEY = path.resolve(repoRoot, process.env.CERT_KEY_PATH || path.join(d
 const CERT_CRT = path.resolve(repoRoot, process.env.CERT_CRT_PATH || path.join(defaultCertDir, "localhost.pem"));
 const hasCertificates = fs.existsSync(CERT_KEY) && fs.existsSync(CERT_CRT);
 const normalizeUrl = (value) => normalizeLocalUrl(value, { hasCertificates });
+// The localhost defaults are for development only. In production the site is
+// served from BASE_URL, so unset origins fall back to it instead of leaking
+// localhost into cookies, CORS and generated links.
+const isProduction = process.env.NODE_ENV === "production";
+const publicOrigin = isProduction ? process.env.BASE_URL : undefined;
 const FRONTEND_ORIGIN = new URL(normalizeUrl(
-  process.env.FRONTEND_ORIGIN || process.env.VITE_DEV_SERVER || "http://localhost:5173"
+  process.env.FRONTEND_ORIGIN || process.env.VITE_DEV_SERVER || publicOrigin || "http://localhost:5173"
 )).origin;
 const BACKEND_ORIGIN = new URL(normalizeUrl(
-  process.env.BACKEND_ORIGIN || "http://localhost:3000"
+  process.env.BACKEND_ORIGIN || publicOrigin || "http://localhost:3000"
 )).origin;
 
 process.env.FRONTEND_ORIGIN = FRONTEND_ORIGIN;
@@ -360,7 +365,11 @@ setupActivityPipeline(prisma);
   }
 
   const port = process.env.PORT || 3000;
-  const backendUsesHttps = hasCertificates && new URL(BACKEND_ORIGIN).protocol === "https:";
+  // Production serves TLS whenever its certificate pair exists: the reverse
+  // proxy talks HTTPS to this port regardless of BACKEND_ORIGIN. Development
+  // follows BACKEND_ORIGIN so local certs don't force HTTPS on an http origin.
+  const backendUsesHttps = hasCertificates &&
+    (isProduction || new URL(BACKEND_ORIGIN).protocol === "https:");
 
   if (backendUsesHttps) {
     const key = fs.readFileSync(CERT_KEY);
@@ -369,7 +378,7 @@ setupActivityPipeline(prisma);
       console.log(`HTTPS backend running at ${BACKEND_ORIGIN}`);
     });
   } else {
-    if (new URL(BACKEND_ORIGIN).protocol === "https:") {
+    if (isProduction || new URL(BACKEND_ORIGIN).protocol === "https:") {
       console.warn("HTTPS was configured but its certificate pair is unavailable; serving HTTP.");
     }
     app.listen(port, () => {
