@@ -275,7 +275,7 @@
         "alert_fill_all_fields": "Mangga isi sedaya kolom.",
         "alert_kudos_sent": "Kudos sampun kakirim dhateng {username}!",
         "alert_group_kudos_sent": "👥 Kudos grup sampun kakirim dhateng: {recipients}!",
-        "alert_failed_to_send": "Gagal ngirim kudos: {error}",
+        "alert_failed_to_send": "Mboten saget ngirim kudos: {error}",
         "alert_network_error": "Gangguan jaringan: {message}"
     },
     "footer": {
