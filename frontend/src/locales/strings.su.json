@@ -11,10 +11,25 @@
         "teams_waiting": "Aya 1 uleman atawa panyuwunan gabung anu nuju ngantosan anjeun | Aya {count} uleman atawa panyuwunan gabung anu nuju ngantosan anjeun",
         "logout": "Kaluar",
         "login": "Asup",
-        "my_profile": "Profil Abdi"
+        "my_profile": "Profil Abdi",
+        "notifications": "Bewara"
     },
     "notifications": {
-        "dismiss": "Tutup"
+        "dismiss": "Tutup",
+        "title": "Bewara",
+        "intro": "Sajarah bewara anjeun, pang anyarna heula.",
+        "list_label": "Sajarah bewara",
+        "loading": "Ngamuat bewara…",
+        "load_error": "Teu tiasa ngamuat bewara nu anjeun.",
+        "retry": "Cobian deui",
+        "empty": "Anjeun teu acan gaduh bewara.",
+        "read": "Parantos dibaca",
+        "unread": "Teu acan dibaca",
+        "open": "Buka",
+        "mark_read": "Tandaan atos dibaca",
+        "mark_all_read": "Tandaan sadaya atos dibaca",
+        "saving": "Nyimpen…",
+        "update_error": "Teu tiasa nganyarkeun bewara ieu."
     },
     "teams": {
         "title": "Tim",
@@ -111,7 +126,7 @@
     },
     "stats": {
         "title": "Statistik Lengkep",
-        "subtitle": "Nilik langkung caket kana total kudos, réngking sasihan, sareng grafik follow.",
+        "subtitle": "Nilik langkung caket kana total kudos, réngking sasihan, sareng grafik terasan.",
         "kudos_given": "Kudos dipasihkeun",
         "badges_awarded": "Lencana dipasihkeun",
         "users": "Pamaké",
@@ -266,7 +281,7 @@
     "footer": {
         "source": "Sumber",
         "license": "Lisensi",
-        "motto": "Sing seueur bingah, sareng entong hilap mikawanoh batur sapanjang jalan.",
+        "motto": "Sing seueur bingah, sareng ulah hilap mikawanoh batur sapanjang jalan.",
         "live_stream": "💡 Siaran langsung kanggo bot"
     },
     "event_claim": {
