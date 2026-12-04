@@ -10,6 +10,12 @@ import express from "express";
 import { getAvatarUrl } from "../utils/user.js";
 import { grantBadgeToTeamMembers } from "../utils/teamBadge.js";
 import { eventBus } from "./now.js";
+import {
+  resolveUserByUsername,
+  requireUniqueUser,
+  sendAmbiguousUsername,
+  isAmbiguousUsernameError,
+} from "../utils/userLookup.js";
 
 function getBaseUrl() {
   return process.env.BASE_URL || process.env.VITE_DEV_SERVER || "http://localhost:3000";
@@ -103,36 +109,19 @@ function publicTeam(teamUser, { memberCount = 0, myState = null, badge = null } 
 }
 
 async function findTeam(prisma, username) {
-  return prisma.user.findFirst({
-    where: { username, role: "TEAM" },
-    include: { teamProfile: true },
-  });
+  const user = await requireUniqueUser(prisma, username);
+  if (user?.role !== "TEAM") return null;
+  return prisma.user.findUnique({ where: { id: user.id }, include: { teamProfile: true } });
 }
 
 /**
  * Find a user whose name matches case-insensitively.
  *
- * Team names are lowercased by normalizeTeamName, but human usernames come
- * from OIDC with their original case, and both live in the same `username`
- * column. A plain lookup for "bobsmith" therefore misses the user "BobSmith"
- * under SQLite's case-sensitive default collation, which would let a team be
- * created as a lookalike of a real person.
- *
- * Prisma's `mode: "insensitive"` is PostgreSQL-only, so the exact match runs
- * against the unique index first and the fallback compares in memory. Team
- * creation is rare and rate-limited, so the scan of one column is cheap.
+ * Names share the same column across people and teams. Use the same
+ * ambiguity-aware case-insensitive resolver as profile and recognition APIs.
  */
 async function findUserByNameInsensitive(prisma, username) {
-  const exact = await prisma.user.findUnique({ where: { username } });
-  if (exact) return exact;
-
-  const target = username.toLowerCase();
-  const candidates = await prisma.user.findMany({
-    select: { id: true, username: true, fullName: true, role: true },
-  });
-
-  const hit = candidates.find((u) => u.username.toLowerCase() === target);
-  return hit || null;
+  return resolveUserByUsername(prisma, username);
 }
 
 async function membershipOf(prisma, teamUserId, userId) {
@@ -140,6 +129,24 @@ async function membershipOf(prisma, teamUserId, userId) {
   return prisma.teamMember.findUnique({
     where: { teamUserId_userId: { teamUserId, userId } },
   });
+}
+
+function uniqueProfileMemberships(memberships) {
+  const byTeam = new Map();
+  for (const membership of memberships) {
+    const existing = byTeam.get(membership.teamUserId);
+    const membershipIsActive = membership.state === "ACTIVE";
+    const existingIsActive = existing?.state === "ACTIVE";
+    if (
+      !existing ||
+      (membershipIsActive && !existingIsActive) ||
+      (membershipIsActive === existingIsActive &&
+        new Date(membership.approvedAt || 0) > new Date(existing.approvedAt || 0))
+    ) {
+      byTeam.set(membership.teamUserId, membership);
+    }
+  }
+  return [...byTeam.values()];
 }
 
 /**
@@ -329,6 +336,7 @@ export function mountTeamRoutes(app, prisma) {
           }))
       );
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to list teams:", err);
       res.status(500).json({ error: "Failed to list teams" });
     }
@@ -351,7 +359,8 @@ export function mountTeamRoutes(app, prisma) {
         return res.status(400).json({ error: "Team name is too short" });
       }
 
-      const taken = await findUserByNameInsensitive(prisma, username);
+      const { user: taken, ambiguous } = await findUserByNameInsensitive(prisma, username);
+      if (ambiguous) return sendAmbiguousUsername(res);
       if (taken) {
         return res.status(409).json({
           error:
@@ -424,6 +433,7 @@ export function mountTeamRoutes(app, prisma) {
         })
       );
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to create team:", err);
       res.status(500).json({ error: "Failed to create team" });
     }
@@ -439,17 +449,16 @@ export function mountTeamRoutes(app, prisma) {
   // ---------------------------------------------------------------
   router.get("/user/:username", async (req, res) => {
     try {
-      const person = await prisma.user.findUnique({
-        where: { username: req.params.username },
-        select: { id: true },
-      });
+      const { user: person, userIds, ambiguous } = await resolveUserByUsername(prisma, req.params.username);
+      if (ambiguous) return sendAmbiguousUsername(res);
       if (!person) return res.status(404).json({ error: "User not found" });
 
-      const memberships = await prisma.teamMember.findMany({
-        where: { userId: person.id, state: { in: ["ACTIVE", "EMERITUS"] } },
+      const membershipRows = await prisma.teamMember.findMany({
+        where: { userId: { in: userIds }, state: { in: ["ACTIVE", "EMERITUS"] } },
         include: { team: { include: { teamProfile: true } } },
         orderBy: [{ state: "asc" }, { approvedAt: "asc" }],
       });
+      const memberships = uniqueProfileMemberships(membershipRows);
 
       const visible = memberships.filter((m) => !m.team.teamProfile?.archivedAt);
 
@@ -477,6 +486,7 @@ export function mountTeamRoutes(app, prisma) {
         }))
       );
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to list a user's teams:", err);
       res.status(500).json({ error: "Failed to list teams" });
     }
@@ -496,17 +506,16 @@ export function mountTeamRoutes(app, prisma) {
 
   router.get("/user/:username/kudos", async (req, res) => {
     try {
-      const person = await prisma.user.findUnique({
-        where: { username: req.params.username },
-        select: { id: true },
-      });
+      const { user: person, userIds, ambiguous } = await resolveUserByUsername(prisma, req.params.username);
+      if (ambiguous) return sendAmbiguousUsername(res);
       if (!person) return res.status(404).json({ error: "User not found" });
 
-      const memberships = await prisma.teamMember.findMany({
-        where: { userId: person.id, state: { in: ["ACTIVE", "EMERITUS"] } },
+      const membershipRows = await prisma.teamMember.findMany({
+        where: { userId: { in: userIds }, state: { in: ["ACTIVE", "EMERITUS"] } },
         include: { team: { include: { teamProfile: true } } },
         orderBy: [{ state: "asc" }, { approvedAt: "asc" }],
       });
+      const memberships = uniqueProfileMemberships(membershipRows);
       const visible = memberships.filter((m) => !m.team.teamProfile?.archivedAt);
 
       const badges = await prisma.badge.findMany({
@@ -554,6 +563,7 @@ export function mountTeamRoutes(app, prisma) {
 
       res.json(result);
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to list a user's team kudos:", err);
       res.status(500).json({ error: "Failed to list team kudos" });
     }
@@ -615,6 +625,7 @@ export function mountTeamRoutes(app, prisma) {
         })),
       });
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to fetch team:", err);
       res.status(500).json({ error: "Failed to fetch team" });
     }
@@ -659,6 +670,7 @@ export function mountTeamRoutes(app, prisma) {
 
       res.json({ username: team.username, inviteOnly });
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to update team settings:", err);
       res.status(500).json({ error: "Failed to update team" });
     }
@@ -760,6 +772,7 @@ export function mountTeamRoutes(app, prisma) {
 
       res.status(201).json({ state: "PENDING" });
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to join team:", err);
       res.status(500).json({ error: "Failed to join team" });
     }
@@ -806,7 +819,8 @@ export function mountTeamRoutes(app, prisma) {
       const name = String(req.body?.username || "").trim().replace(/^@/, "");
       if (!name) return res.status(400).json({ error: "Who should be invited?" });
 
-      const target = await findUserByNameInsensitive(prisma, name);
+      const { user: target, ambiguous } = await findUserByNameInsensitive(prisma, name);
+      if (ambiguous) return sendAmbiguousUsername(res);
       if (!target || target.role === "TEAM" || target.role === "BOT") {
         return res.status(404).json({
           error: `No Kudos user called '${name}'. They need to log in once with their openSUSE account before they can be invited.`,
@@ -893,6 +907,7 @@ export function mountTeamRoutes(app, prisma) {
 
       res.status(201).json({ state: "INVITED", username: target.username });
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to invite to team:", err);
       res.status(500).json({ error: "Failed to send invitation" });
     }
@@ -914,9 +929,7 @@ export function mountTeamRoutes(app, prisma) {
           .json({ error: "Only members of this team can approve requests." });
       }
 
-      const target = await prisma.user.findUnique({
-        where: { username: req.params.member },
-      });
+      const target = await requireUniqueUser(prisma, req.params.member);
       if (!target) return res.status(404).json({ error: "User not found" });
 
       const membership = await membershipOf(prisma, team.id, target.id);
@@ -965,6 +978,7 @@ export function mountTeamRoutes(app, prisma) {
 
       res.json({ state: "ACTIVE" });
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to approve team member:", err);
       res.status(500).json({ error: "Failed to approve member" });
     }
@@ -979,9 +993,7 @@ export function mountTeamRoutes(app, prisma) {
       const team = await findTeam(prisma, req.params.username);
       if (!team) return res.status(404).json({ error: "Team not found" });
 
-      const target = await prisma.user.findUnique({
-        where: { username: req.params.member },
-      });
+      const target = await requireUniqueUser(prisma, req.params.member);
       if (!target) return res.status(404).json({ error: "User not found" });
 
       const isSelf = target.id === req.currentUser.id;
@@ -1062,6 +1074,7 @@ export function mountTeamRoutes(app, prisma) {
 
       res.json({ success: true, state: keepAsAlumnus ? "EMERITUS" : null });
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to remove team member:", err);
       res.status(500).json({ error: "Failed to remove member" });
     }
@@ -1191,6 +1204,7 @@ export function mountTeamRoutes(app, prisma) {
 
       res.json({ badge: publicBadge(badge), holdersAdded: added, badgesGranted: granted });
     } catch (err) {
+      if (isAmbiguousUsernameError(err)) return sendAmbiguousUsername(res);
       console.error("💥 Failed to bind team badge:", err);
       res.status(500).json({ error: "Failed to bind badge" });
     }

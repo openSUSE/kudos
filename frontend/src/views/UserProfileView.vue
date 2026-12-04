@@ -5,7 +5,14 @@ SPDX-License-Identifier: Apache-2.0
 -->
 
 <template>
-  <div v-if="!userNotFound" class="profile-view">
+  <div v-if="loading" class="profile-view quiet" aria-live="polite">
+    Loading profile…
+  </div>
+  <div v-else-if="profileError" class="profile-view quiet">
+    <h1>Profile unavailable</h1>
+    <p>{{ profileError }}</p>
+  </div>
+  <div v-else-if="!userNotFound" class="profile-view">
     <header class="profile-header">
       <img
         :src="user.avatarUrl"
@@ -329,25 +336,20 @@ import { useI18n } from "vue-i18n";
 import { useBadgeText } from "../composables/useBadgeText.js";
 const { t } = useI18n();
 const { badgeTitle } = useBadgeText();
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../store/auth.js";
 import { storeToRefs } from "pinia";
+import { useUserProfileData } from "../composables/useUserProfileData.js";
 
 const route = useRoute();
 const auth = useAuthStore();
 
-const user = ref({});
-const kudos = ref([]);
-const badges = ref([]);
-const teams = ref([]);
-const teamDetail = ref(null);
-const teamKudos = ref([]);
-const followers = ref([]);
-const following = ref([]);
-const userNotFound = ref(false);
-const socialLoading = ref(false);
-const socialOverrides = ref({});
+const {
+  user, kudos, badges, teams, teamDetail, teamKudos,
+  followers, following, isFollowing, userNotFound, profileError, loading,
+  socialLoading, socialOverrides, refreshNetwork,
+} = useUserProfileData(() => route.params.username);
 const socialBusy = ref({});
 const socialMessage = ref("");
 let socialMessageTimer = null;
@@ -366,7 +368,7 @@ const socialNetworks = [
 
 const { isAuthenticated: loggedIn, user: currentUser } = storeToRefs(auth);
 const isCurrentUser = computed(
-  () => currentUser.value?.username === route.params.username
+  () => currentUser.value?.username?.toLowerCase() === String(route.params.username || "").toLowerCase()
 );
 const isTeamAccount = computed(() => user.value?.role === "TEAM");
 const roster = computed(() => teamDetail.value?.members || []);
@@ -380,9 +382,6 @@ const formerTeams = computed(() =>
 const profileUsername = computed(
   () => user.value?.username || route.params.username || "unknown"
 );
-
-const isFollowing = ref(false);
-
 
 function getBadgeImageUrl(pictureUrl) {
   if (pictureUrl) {
@@ -417,30 +416,15 @@ async function toggleFollow() {
   const target = user.value.username
   const method = isFollowing.value ? "DELETE" : "POST"
 
-  await fetch(`/api/follow/${target}`, {
+  const response = await fetch(`/api/follow/${encodeURIComponent(target)}`, {
     method,
     headers: { "Content-Type": "application/json" },
     credentials: "include",
   });
 
+  if (!response.ok || user.value.username !== target) return;
   isFollowing.value = !isFollowing.value
-  await loadNetwork()
-}
-
-async function loadNetwork() {
-  const username = user.value.username
-
-  if (!username) return;
-
-  const [followersData, followingData, status] = await Promise.all([
-    fetch(`/api/follow/${username}/followers`).then(r => r.json()),
-    fetch(`/api/follow/${username}/following`).then(r => r.json()),
-    fetch(`/api/follow/${username}/status`).then(r => r.json())
-  ])
-
-  followers.value = followersData || []
-  following.value = followingData || []
-  isFollowing.value = status?.following || false
+  await refreshNetwork()
 }
 
 function showSocialMessage(message) {
@@ -452,39 +436,6 @@ function showSocialMessage(message) {
   socialMessageTimer = setTimeout(() => {
     socialMessage.value = "";
   }, 2500);
-}
-
-async function loadSocialHandles(username) {
-  if (!username) return;
-
-  socialLoading.value = true;
-
-  try {
-    const response = await fetch(`/api/users/${username}/social-handles`);
-    if (!response.ok) {
-      throw new Error("failed to load social handles");
-    }
-
-    const data = await response.json();
-    const next = {};
-
-    for (const network of socialNetworks) {
-      next[network.key] = "";
-    }
-
-    for (const row of data.handles || []) {
-      if (Object.prototype.hasOwnProperty.call(next, row.network)) {
-        next[row.network] = row.handle || "";
-      }
-    }
-
-    socialOverrides.value = next;
-  } catch (err) {
-    console.error("Failed to load social handles:", err);
-    socialOverrides.value = {};
-  } finally {
-    socialLoading.value = false;
-  }
 }
 
 function normalizeSocialHandleInput(rawHandle) {
@@ -566,64 +517,6 @@ async function clearSocialHandle(network, silent = false) {
     socialBusy.value = { ...socialBusy.value, [network]: false };
   }
 }
-
-/* Load user data */
-async function loadUser(username) {
-  const userResponse = await fetch(`/api/users/${username}`);
-
-  if (!userResponse.ok) {
-    userNotFound.value = true;
-    return;
-  }
-
-  const userData = await userResponse.json();
-  if (!userData || !userData.username) {
-    userNotFound.value = true;
-    return;
-  }
-
-  const [userKudos, userBadges, userTeams, userTeamKudos] = await Promise.all([
-    fetch(`/api/kudos/user/${username}`).then(r => r.json()),
-    fetch(`/api/badges/user/${username}`).then(r => r.json()),
-    fetch(`/api/teams/user/${username}`).then(r => r.json()).catch(() => []),
-    fetch(`/api/teams/user/${username}/kudos`).then(r => r.json()).catch(() => [])
-  ]);
-
-  user.value = userData.user || userData || {};
-  kudos.value = Array.isArray(userKudos) ? userKudos : [];
-  badges.value = Array.isArray(userBadges)
-    ? userBadges
-    : [];
-  teams.value = Array.isArray(userTeams) ? userTeams : [];
-  teamKudos.value = Array.isArray(userTeamKudos) ? userTeamKudos : [];
-
-  // A team account shows its roster here instead of "teams I am in".
-  teamDetail.value = null;
-  if (user.value.role === "TEAM") {
-    teamDetail.value = await fetch(`/api/teams/${username}`, { credentials: "include" })
-      .then(r => (r.ok ? r.json() : null))
-      .catch(() => null);
-  }
-
-  await loadSocialHandles(username);
-  await loadNetwork();
-}
-
-/* Run on first load */
-onMounted(() => {
-  loadUser(route.params.username)
-})
-
-/* Run when navigating between /user/alice → /user/bob */
-watch(
-  () => route.params.username,
-  async (newUsername, oldUsername) => {
-    if (newUsername && newUsername !== oldUsername) {
-      userNotFound.value = false;
-      await loadUser(newUsername)
-    }
-  }
-)
 
 const statsSummary = computed(() => {
   if (!user.value.username) return ""
