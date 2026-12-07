@@ -68,6 +68,8 @@ export async function mountAuth(app, prisma) {
         client_secret: process.env.OIDC_CLIENT_SECRET,
         redirect_uris: [process.env.OIDC_REDIRECT_URI],
         response_types: ["code"],
+        authorization_signed_response_alg: 'ES256',
+        id_token_signed_response_alg: 'ES256'
       });
       console.log("✅ OIDC provider discovered and client initialized:", issuer.issuer);
     } catch (err) {
