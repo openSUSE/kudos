@@ -12,7 +12,8 @@
         "join_team": "チームに参加",
         "my_teams": "自分のチーム",
         "teams_waiting": "1 件の招待または参加リクエストがあります | {count} 件の招待または参加リクエストがあります",
-        "events": "イベント"
+        "events": "イベント",
+        "notifications": "通知"
     },
     "home": {
         "recent_activity": "最近のアクティビティ",
@@ -202,7 +203,21 @@
         "back_home": "ホームに戻る"
     },
     "notifications": {
-        "dismiss": "消去"
+        "dismiss": "消去",
+        "title": "通知",
+        "intro": "通知履歴です。新しいものから順に表示しています。",
+        "loading": "通知を読み込んでいます…",
+        "load_error": "通知情報を読み込むことができませんでした。",
+        "retry": "再試行",
+        "empty": "まだ通知はありません。",
+        "read": "既読",
+        "unread": "未読",
+        "open": "開く",
+        "mark_read": "既読としてマークする",
+        "mark_all_read": "すべてを既読としてマークする",
+        "saving": "保存しています…",
+        "update_error": "この通知を更新することができませんでした。",
+        "list_label": "通知履歴"
     },
     "teams": {
         "title": "チーム",

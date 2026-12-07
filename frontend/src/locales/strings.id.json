@@ -1,18 +1,19 @@
 {
     "nav": {
-        "home": "Share link copied to clipboard!Beranda",
+        "home": "Beranda",
         "all_kudos": "Semua Kudos",
         "all_badges": "Semua Lencana",
         "my_stuff": "Barang Saya",
         "admin": "Admin",
-        "give_kudos": "Beri Kudos",
+        "give_kudos": "Kudos",
         "logout": "Keluar",
         "login": "Masuk",
         "my_profile": "Profil Saya",
         "events": "Acara",
         "join_team": "Gabung Tim",
         "my_teams": "Tim Saya",
-        "teams_waiting": "1 undangan atau permintaan bergabung menunggu Anda | {count} undangan atau permintaan bergabung menunggu Anda"
+        "teams_waiting": "1 undangan atau permintaan bergabung menunggu Anda | {count} undangan atau permintaan bergabung menunggu Anda",
+        "notifications": "Notifikasi"
     },
     "home": {
         "recent_activity": "Aktivitas Terbaru",
@@ -202,7 +203,21 @@
         "back_home": "Kembali ke beranda"
     },
     "notifications": {
-        "dismiss": "Tutup"
+        "dismiss": "Tutup",
+        "title": "Notifikasi",
+        "intro": "Riwayat notifikasi Anda, terbaru terlebih dahulu.",
+        "loading": "Memuat notifikasi…",
+        "load_error": "Tidak dapat memuat notifikasi Anda.",
+        "retry": "Coba lagi",
+        "empty": "Anda belum memiliki notifikasi apa pun.",
+        "read": "Sudah dibaca",
+        "unread": "Belum dibaca",
+        "open": "Buka",
+        "mark_read": "Tandai sebagai sudah dibaca",
+        "mark_all_read": "Tandai semua sebagai sudah dibaca",
+        "saving": "Menyimpan…",
+        "update_error": "Tidak dapat memperbarui notifikasi ini.",
+        "list_label": "Riwayat notifikasi"
     },
     "teams": {
         "title": "Tim",

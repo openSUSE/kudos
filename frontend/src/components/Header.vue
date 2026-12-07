@@ -23,7 +23,8 @@ SPDX-License-Identifier: Apache-2.0
 
       <!-- 🦎 Brand Logo -->
       <router-link to="/" class="brand-link">
-        <img src="/logo.svg" alt="openSUSE KUDOS logo" class="logo" />
+        <img src="/logo.svg" alt="openSUSE KUDOS logo" class="logo logo-default" />
+        <img src="/logo-winter.svg" alt="openSUSE KUDOS logo" class="logo logo-winter" />
         <!--<span class="brand">openSUSE Kudos</span> <span class="tech-preview">Tech Preview</span>-->
       </router-link>
     </div>
@@ -34,7 +35,7 @@ SPDX-License-Identifier: Apache-2.0
       <!-- 💚 Give Kudos -->
       <router-link
         v-if="user"
-        to="/kudos/new"
+        :to="newKudosUrl"
         class="btn btn-give-kudos"
       >
         ＋ {{ t('nav.give_kudos') }}
@@ -66,6 +67,7 @@ SPDX-License-Identifier: Apache-2.0
       <router-link to="/" class="btn">{{ t('nav.home') }}</router-link>
       <router-link to="/kudos" class="btn">{{ t('nav.all_kudos') }}</router-link>
       <router-link to="/badges" class="btn">{{ t('nav.all_badges') }}</router-link>
+      <router-link v-if="user" to="/notifications" class="btn">{{ t('nav.notifications') }}</router-link>
 
       <div v-if="user" class="person-search" ref="searchRoot">
         <button
@@ -127,6 +129,9 @@ SPDX-License-Identifier: Apache-2.0
                   <strong>{{ getPersonDisplayName(person) || `@${person.username}` }}</strong>
                   <small>@{{ person.username }}</small>
                   <small v-if="person.email">{{ person.email }}</small>
+                  <small v-if="person.socialMatch">
+                    {{ person.socialMatch.network }}: {{ person.socialMatch.handle }}
+                  </small>
                 </span>
               </button>
             </li>
@@ -144,11 +149,19 @@ SPDX-License-Identifier: Apache-2.0
       >
         {{ t('nav.events') }}
       </router-link>
+
+      <!-- 🛠️ Admin lives in the main menu, shown only to logged-in admins -->
+      <router-link
+        v-if="user?.role === 'ADMIN'"
+        to="/admin"
+        class="btn"
+      >
+        {{ t('nav.admin') }}
+      </router-link>
       </nav>
 
-      <!-- 🌗 Theme + 🎵 sound always sit in the same spot, for everyone. -->
+      <!-- 🎵 Sound always sits in the same spot, for everyone. -->
       <div class="header-controls">
-        <ThemeToggle />
         <AudioToggle />
       </div>
 
@@ -235,9 +248,8 @@ import { useI18n } from 'vue-i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../store/auth.js";
-import ThemeToggle from "./ThemeToggle.vue";
 import AudioToggle from "./AudioToggle.vue";
-import { getAvatarUrl, handleAvatarError } from "../utils/user.js";
+import { getAvatarUrl, handleAvatarError, matchSocialHandle } from "../utils/user.js";
 
 const { t } = useI18n();
 
@@ -271,6 +283,19 @@ const profileRoot = ref(null);
 const resultsList = ref(null);
 const activeIndex = ref(-1);
 
+const kudosTargetUsername = computed(() => {
+  if (route.name !== "UserProfile") return "";
+  const viewedUsername = String(route.params.username || "");
+  if (!viewedUsername || viewedUsername === user.value?.username) return "";
+  return viewedUsername;
+});
+
+const newKudosUrl = computed(() =>
+  kudosTargetUsername.value
+    ? `/kudos/new/${encodeURIComponent(kudosTargetUsername.value)}`
+    : "/kudos/new"
+);
+
 const searchResults = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
   if (query.length < 2) return [];
@@ -291,10 +316,12 @@ const searchResults = computed(() => {
         familyName.includes(query) ||
         combinedName.includes(query) ||
         email.includes(query) ||
-        emailLocalPart.includes(query)
+        emailLocalPart.includes(query) ||
+        Boolean(matchSocialHandle(entry, query))
       );
     })
-    .slice(0, 8);
+    .slice(0, 8)
+    .map((entry) => ({ ...entry, socialMatch: matchSocialHandle(entry, query) }));
 });
 
 // Which result Enter will pick; kept in range as the result set changes.
@@ -537,6 +564,16 @@ async function logout() {
   /*width: 32px;*/
   height: 40px;
   object-fit: contain;
+  display: block;
+}
+
+/* ❄️ Frozen logo variant, shown only in the winter theme */
+.brand-link .logo-winter,
+:global(html.winter .brand-link .logo-default) {
+  display: none;
+}
+
+:global(html.winter .brand-link .logo-winter) {
   display: block;
 }
 
@@ -1055,13 +1092,9 @@ nav {
     width: min(280px, calc(100vw - 24px));
   }
 
-  /* Theme + sound stay compact in the header row. */
+  /* Sound stays compact in the header row. */
   .header-controls {
     gap: 4px;
-  }
-
-  .header-controls .theme-toggle {
-    width: 40px;
   }
 
   .header-controls .audio-toggle {

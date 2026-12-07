@@ -84,7 +84,12 @@
                 <img :src="user.avatarUrl" class="avatar" />
                 <span class="suggestion-meta">
                   <strong>{{ displayName(user) || `@${user.username}` }}</strong>
-                  <small>@{{ user.username }}</small>
+                  <small>
+                    @{{ user.username }}
+                    <template v-if="socialMatch(user)">
+                      · {{ socialMatch(user).network }}: {{ socialMatch(user).handle }}
+                    </template>
+                  </small>
                 </span>
               </li>
             </template>
@@ -123,13 +128,15 @@
 
 <script setup>
 import { useI18n } from "vue-i18n";
-import { computed, ref, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { computed, ref, onMounted, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useNotifications } from "../composables/useNotifications";
+import { matchSocialHandle } from "../utils/user.js";
 
 const { t } = useI18n();
 const { addNotification } = useNotifications();
 const router = useRouter();
+const route = useRoute();
 const query = ref("");
 const selectedUsers = ref([]);
 const categories = ref([]);
@@ -164,7 +171,25 @@ onMounted(async () => {
       mine: team.myState === "ACTIVE",
     }));
   }
+
+  // Preselect that person from :username query param, if any.
+  prefillRecipient();
 });
+
+// Deep link from a profile: put that person in the recipients right away.
+// If they are not in the list (deleted, team, or a typo), keep the username
+// so the form still thanks the profile the visitor came from.
+function prefillRecipient() {
+  const username = String(route.params.username || "").trim();
+  if (!username) return;
+  if (selectedUsers.value.some((u) => u.username === username)) return;
+
+  const matched =
+    allUsers.value.find((u) => u.username === username) ||
+    teams.value.find((team) => team.username === username);
+
+  selectedUsers.value.push(matched || { username });
+}
 
 const teamSuggestions = computed(() => {
   const q = query.value.trim().toLowerCase();
@@ -217,8 +242,15 @@ function matchesQuery(user, queryText) {
     givenName.includes(queryText) ||
     familyName.includes(queryText) ||
     combinedName.includes(queryText) ||
-    emailLocalPart.includes(queryText)
+    emailLocalPart.includes(queryText) ||
+    Boolean(matchSocialHandle(user, queryText))
   );
+}
+
+// Shown next to the username, otherwise a search for a GitHub or Telegram
+// handle would list an unrelated-looking openSUSE login.
+function socialMatch(user) {
+  return matchSocialHandle(user, query.value.trim().toLowerCase());
 }
 
 function displayName(user) {
@@ -344,6 +376,8 @@ function onCategoryChange() {
     message.value = cat.defaultMsg; // auto-fill suggestion
   }
 }
+
+watch(() => route.params.username, prefillRecipient);
 
 onMounted(fetchCategories);
 </script>

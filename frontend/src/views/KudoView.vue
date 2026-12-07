@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0
 
     <section v-else-if="kudo" class="share-shell">
       <section class="image-shell">
-        <img :src="imageUrl" :alt="imageAlt" class="preview-image" />
+        <img :src="imageUrl" :alt="imageAlt" class="preview-image" width="800" height="630" />
       </section>
 
       <div class="actions section-box">
@@ -86,7 +86,7 @@ const kudo = ref(null)
 const loading = ref(true)
 
 const slug = computed(() => route.params.slug ?? route.params.id)
-const imageUrl = computed(() => `${window.location.origin}/api/kudos/${slug.value}/image`)
+const imageUrl = computed(() => `${window.location.origin}/api/kudos/${slug.value}/image.svg?v=9`)
 const sharePageUrl = computed(() => `${window.location.origin}/kudo/${slug.value}`)
 const encodedSharePageUrl = computed(() => encodeURIComponent(sharePageUrl.value))
 
@@ -188,7 +188,7 @@ onMounted(fetchKudo)
 }
 
 .image-shell {
-  width: min(100%, 800px);
+  width: min(100%, 900px);
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--card-border);
