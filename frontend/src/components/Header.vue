@@ -67,14 +67,22 @@ SPDX-License-Identifier: Apache-2.0
       <router-link to="/" class="btn">{{ t('nav.home') }}</router-link>
       <router-link to="/kudos" class="btn">{{ t('nav.all_kudos') }}</router-link>
       <router-link to="/badges" class="btn">{{ t('nav.all_badges') }}</router-link>
-      <router-link v-if="user" to="/notifications" class="btn">{{ t('nav.notifications') }}</router-link>
-
       <router-link
-        v-if="user?.role === 'ADMIN' || user?.role === 'STEWARD'"
-        to="/events"
-        class="btn"
+          v-if="user?.role === 'ADMIN' || user?.role === 'STEWARD'"
+          to="/events"
+          class="btn"
       >
         {{ t('nav.events') }}
+      </router-link>
+      <router-link v-if="user" to="/notifications" class="btn">{{ t('nav.notifications') }}</router-link>
+
+      <!-- 🛠️ Admin lives in the main menu, shown only to logged-in admins -->
+      <router-link
+          v-if="user?.role === 'ADMIN'"
+          to="/admin"
+          class="btn"
+      >
+        {{ t('nav.admin') }}
       </router-link>
 
       <!-- 🔍 People search: a plain input on every screen size. -->
@@ -152,23 +160,6 @@ SPDX-License-Identifier: Apache-2.0
         <p v-else-if="isSearchOpen && searchQuery.trim()" class="search-empty">No users found.</p>
         <p v-else-if="isSearchOpen" class="search-empty">Type at least 2 characters.</p>
       </div>
-
-      <router-link
-        v-if="user?.role === 'ADMIN' || user?.role === 'STEWARD'"
-        to="/events"
-        class="btn"
-      >
-        {{ t('nav.events') }}
-      </router-link>
-
-      <!-- 🛠️ Admin lives in the main menu, shown only to logged-in admins -->
-      <router-link
-        v-if="user?.role === 'ADMIN'"
-        to="/admin"
-        class="btn"
-      >
-        {{ t('nav.admin') }}
-      </router-link>
       </nav>
 
       <!-- 🎵 Sound always sits in the same spot, for everyone. -->
