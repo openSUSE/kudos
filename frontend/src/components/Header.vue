@@ -722,9 +722,9 @@ async function logout() {
   min-width: 1.65rem;
   height: 1.65rem;
   padding: 0 0.35rem;
-  border: 2px solid var(--tile-bg);
+  border: 2px solid var(--divider);
   border-radius: 999px;
-  background: var(--count-bg);
+  background: var(--radish-red);
   color: #fff;
   font-size: 0.85rem;
   font-weight: 700;
