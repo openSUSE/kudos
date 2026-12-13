@@ -90,8 +90,9 @@ Example output:
 
 The notification page and the header badge need rows to show. This seeder fills
 them for the dev OIDC users (`BobSmith`, `AliceSmith`) with one of every
-notification type, a mix of read and unread, and timestamps spread over a week.
-It refuses to run when `NODE_ENV=production`:
+notification type, a mix of read and unread, and enough older history to page
+through both the All and Unread tabs (20 rows per page). It refuses to run when
+`NODE_ENV=production`:
 
 ```bash
 npm run seed:notifications          # skip if the users already have rows
