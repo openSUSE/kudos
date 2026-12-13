@@ -12,7 +12,8 @@
         "join_team": "Uniu-vos a l'equip",
         "my_teams": "Els meus equips",
         "teams_waiting": "Teniu 1 invitació o sol·licitud d'unió pendent | Teniu {count} invitacions o sol·licituds d'unió pendents",
-        "events": "Esdeveniments"
+        "events": "Esdeveniments",
+        "notifications": "Notificacions"
     },
     "home": {
         "recent_activity": "Activitat recent",
@@ -202,7 +203,21 @@
         "back_home": "Torna a l'inici"
     },
     "notifications": {
-        "dismiss": "Descarta-ho"
+        "dismiss": "Descarta-ho",
+        "title": "Notificacions",
+        "intro": "El vostre historial de notificacions, les més noves primer.",
+        "loading": "Carregant les notificacions…",
+        "load_error": "No s'han pogut carregar les notificacions.",
+        "retry": "Torneu-ho a provar",
+        "empty": "Encara no teniu cap notificació.",
+        "read": "Llegida",
+        "unread": "No llegida",
+        "open": "Obre",
+        "mark_read": "Marca com a llegida",
+        "mark_all_read": "Marca-les totes com a llegides",
+        "saving": "Desant…",
+        "update_error": "No s'ha pogut actualitzar aquesta notificació.",
+        "list_label": "Historial de notificacions"
     },
     "teams": {
         "title": "Equips",

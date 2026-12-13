@@ -12,7 +12,8 @@
         "join_team": "Gå med i team",
         "my_teams": "Mina teams",
         "teams_waiting": "1 inbjudan eller begäran om att gå med väntar på dig | {count} inbjudningar eller begäranden om att gå med väntar på dig",
-        "events": "Evenemang"
+        "events": "Evenemang",
+        "notifications": "Aviseringar"
     },
     "home": {
         "recent_activity": "Senaste aktivitet",
@@ -158,7 +159,21 @@
         "live_stream": "💡 Livestream för botar"
     },
     "notifications": {
-        "dismiss": "Avböj"
+        "dismiss": "Avböj",
+        "title": "Aviseringar",
+        "intro": "Din aviseringshistorik, nyaste först.",
+        "loading": "Laddar aviseringar…",
+        "load_error": "Kunde inte ladda dina aviseringar.",
+        "retry": "Försök igen",
+        "empty": "Du har inga aviseringar än.",
+        "read": "Läst",
+        "unread": "Olästa",
+        "open": "Öppna",
+        "mark_read": "Markera som läst",
+        "mark_all_read": "Markera alla som lästa",
+        "saving": "Sparar…",
+        "update_error": "Kunde inte uppdatera den här aviseringen.",
+        "list_label": "Aviseringshistorik"
     },
     "teams": {
         "title": "Teams",

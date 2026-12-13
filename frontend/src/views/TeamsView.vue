@@ -820,33 +820,21 @@ watch(
 }
 
 /* Geeko green plus, turquoise copy — the invitation reads as an action rather
-   than as fine print. Both hues go through local vars so the light theme can
-   restate them without repeating the rule. */
+   than as fine print. */
 .create-slot.is-idle {
-  --idle-plus: var(--geeko-green);
-  --idle-text: var(--turquoise-teal);
-
   margin-bottom: 0;
   /* Bold and at body size: a saturated accent at 0.88rem regular reads as a
      washed-out caption, which is the opposite of an invitation to act. */
   font-size: 0.95rem;
   font-weight: 700;
   line-height: 1.45;
-  color: var(--idle-text);
+  color: var(--turquoise-teal);
   border-color: color-mix(in srgb, var(--turquoise-teal) 35%, transparent);
 }
 
 .create-slot.is-idle .idle-plus {
-  color: var(--idle-plus);
+  color: var(--geeko-green);
   font-weight: 700;
-}
-
-/* The palette accents are tuned for the dark themes; on the light theme's mint
-   card they land near 1.9:1, which is unreadable for body copy. Same hues,
-   mixed toward the body text colour until the row clears AA. */
-html.light .create-slot.is-idle {
-  --idle-plus: color-mix(in srgb, var(--geeko-green) 45%, var(--text-primary));
-  --idle-text: color-mix(in srgb, var(--turquoise-teal) 45%, var(--text-primary));
 }
 
 .create-slot.is-live {
@@ -1018,12 +1006,6 @@ html.light .create-slot.is-idle {
   margin: 0.3rem 0 0;
   font-size: 0.85rem;
   color: var(--geeko-green);
-}
-
-/* Same light-theme correction as .create-slot.is-idle: raw Geeko green on the
-   mint card is too faint for text. */
-html.light .invite-ok {
-  color: color-mix(in srgb, var(--geeko-green) 45%, var(--text-primary));
 }
 
 .state.emeritus {

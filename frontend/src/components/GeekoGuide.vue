@@ -15,6 +15,16 @@
     alt=""
     aria-hidden="true"
     class="geeko-guide"
+    :class="{ 'has-winter': winterPose }"
+  />
+  <!-- ❄️ Winter variant (scarf), shown only in the winter theme -->
+  <img
+    v-if="winterPose"
+    :src="`${base}${winterPose}`"
+    :style="{ top, opacity }"
+    alt=""
+    aria-hidden="true"
+    class="geeko-guide geeko-guide-winter"
   />
 </template>
 
@@ -27,6 +37,10 @@ const props = defineProps({
   opacity: { type: Number,  default: 1 },
 });
 const { pose, top, opacity } = props;
+
+// Poses that have a winter variant in /public/
+const WINTER_POSES = { "geekoguide.png": "geekoguide-winter.png" };
+const winterPose = WINTER_POSES[pose];
 </script>
 
 <style scoped>
@@ -42,6 +56,15 @@ const { pose, top, opacity } = props;
   mix-blend-mode: normal;
 }
 
+.geeko-guide-winter,
+:global(html.winter .geeko-guide.has-winter) {
+  display: none;
+}
+
+:global(html.winter .geeko-guide.geeko-guide-winter) {
+  display: block;
+}
+
 @media (max-width: 1220px) {
   .geeko-guide {
     width: 109px;
@@ -50,7 +73,8 @@ const { pose, top, opacity } = props;
 }
 
 @media (max-width: 1100px) {
-  .geeko-guide {
+  .geeko-guide,
+  :global(html.winter .geeko-guide.geeko-guide-winter) {
     display: none;
   }
 }
