@@ -25,24 +25,19 @@
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useNotifications } from "../composables/useNotifications";
-import { useAuthStore } from "../store/auth.js";
+import { useNotificationStore } from "../store/notifications.js";
 import { safeNotificationPath } from "../utils/notificationLink.js";
 const { state, dismiss } = useNotifications();
 const notifications = state.messages;
 const router = useRouter();
-const auth = useAuthStore();
+const notificationStore = useNotificationStore();
 const { t } = useI18n();
 
-// A notification is about something; clicking it should take you there.
+// A notification is about something; clicking it should take you there and,
+// for an account notification, mark the underlying row read.
 async function open(msg) {
   dismiss(msg.id);
-  if (msg.notificationId) {
-    try {
-      await auth.markNotificationRead(msg.notificationId);
-    } catch (error) {
-      console.error("Failed to mark opened notification read:", error);
-    }
-  }
+  if (msg.notificationId) await notificationStore.markRead(msg.notificationId);
   const path = safeNotificationPath(msg.link);
   if (path) router.push(path);
 }

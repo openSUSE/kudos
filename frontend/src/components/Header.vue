@@ -67,7 +67,17 @@ SPDX-License-Identifier: Apache-2.0
       <router-link to="/" class="btn">{{ t('nav.home') }}</router-link>
       <router-link to="/kudos" class="btn">{{ t('nav.all_kudos') }}</router-link>
       <router-link to="/badges" class="btn">{{ t('nav.all_badges') }}</router-link>
-      <router-link v-if="user" to="/notifications" class="btn">{{ t('nav.notifications') }}</router-link>
+      <router-link
+        v-if="user"
+        to="/notifications"
+        class="btn btn-notifications"
+        :aria-label="unreadCount
+          ? t('nav.notifications_aria', { count: unreadCount })
+          : undefined"
+      >
+        {{ t('nav.notifications') }}
+        <span v-if="unreadCount > 0" class="nav-count" aria-hidden="true">{{ displayCount }}</span>
+      </router-link>
 
       <div v-if="user" class="person-search" ref="searchRoot">
         <button
@@ -212,6 +222,18 @@ SPDX-License-Identifier: Apache-2.0
             </span>
           </router-link>
 
+          <router-link
+            to="/notifications"
+            class="profile-item profile-notifications"
+            @click="closeProfile"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span>{{ t('nav.notifications') }}</span>
+          </router-link>
+
           <button type="button" class="profile-item profile-logout" @click="logout">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -231,6 +253,7 @@ import { useI18n } from 'vue-i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../store/auth.js";
+import { useNotificationStore } from "../store/notifications.js";
 import AudioToggle from "./AudioToggle.vue";
 import { getAvatarUrl, handleAvatarError, matchSocialHandle } from "../utils/user.js";
 
@@ -250,10 +273,28 @@ const backendLoginUrl = `${apiBase}/login`;
 const joinTeamLoginUrl = `${backendLoginUrl}?returnTo=${encodeURIComponent("/teams")}`;
 
 const auth = useAuthStore();
+const notificationStore = useNotificationStore();
 const router = useRouter();
 const route = useRoute();
 const user = computed(() => auth.user);
 const avatarSrc = computed(() => getAvatarUrl(user.value));
+
+// 🔔 Unread count drives the badge on the nav Notifications button.
+const unreadCount = computed(() => notificationStore.unreadCount);
+const displayCount = computed(() =>
+  unreadCount.value > 99 ? "99+" : String(unreadCount.value)
+);
+
+// Keep the count fresh when the session changes; auth.js polls it every 30s.
+watch(
+  () => user.value?.username,
+  (name) => {
+    if (name) notificationStore.fetchCount();
+    else notificationStore.reset();
+  },
+  { immediate: true }
+);
+
 const users = ref([]);
 const searchQuery = ref("");
 const isSearchOpen = ref(false);
@@ -875,6 +916,24 @@ nav {
 .btn:hover {
   border-color: var(--geeko-green);
   color: var(--geeko-green);
+}
+
+/* Unread count on the nav Notifications button. Inline, so it also reads
+   correctly when the nav collapses into full-width rows on mobile. */
+.btn-notifications {
+  gap: 0.4rem;
+}
+
+.nav-count {
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: var(--count-bg);
+  color: #fff;
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.5em;
+  text-align: center;
 }
 
 /*───────────────────────────────────────────────────────────────
