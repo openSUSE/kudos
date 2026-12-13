@@ -702,10 +702,15 @@ async function logout() {
   height: 18px;
 }
 
+.notification-button::after {
+  content: none;
+}
+
 .notification-button:hover,
 .notification-button.has-unread {
   border-color: var(--geeko-green);
   color: var(--geeko-green);
+  transform: none;
 }
 
 .notification-button.has-unread {
