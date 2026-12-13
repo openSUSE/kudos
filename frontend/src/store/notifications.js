@@ -56,7 +56,7 @@ export const useNotificationStore = defineStore("notifications", {
       this.error = false;
 
       try {
-        const params = new URLSearchParams({ limit: "20" });
+        const params = new URLSearchParams({ limit: "10" });
         if (this.filter === "unread") params.set("unread", "true");
         if (!first && this.cursor !== null) {
           params.set("before", String(this.cursor));

@@ -21,7 +21,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 // Keep in step with the feed's default page size in routes/notifications.js.
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 const ago = (ms) => new Date(Date.now() - ms);
 
@@ -149,7 +149,7 @@ function buildRows(user, ctx) {
 }
 
 // Older history so the /notifications page has more than one page at the
-// 20-row page size. Both the All and Unread tabs get past 20 rows: the first
+// 10-row page size. Both the All and Unread tabs get past 10 rows: the first
 // 18 extra rows are unread, the older 6 are read.
 function buildHistoryRows(ctx) {
   const actors = [

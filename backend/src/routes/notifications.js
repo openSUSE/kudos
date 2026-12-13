@@ -20,7 +20,7 @@
  * Fetching never marks anything read; the client chooses when a row is read.
  */
 
-const DEFAULT_LIMIT = 20;
+const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
 // Only expose the fields the frontend uses. It also keeps `userId` and any

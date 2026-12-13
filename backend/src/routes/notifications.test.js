@@ -85,7 +85,7 @@ test("feed exposes the next cursor when a full page comes back", async () => {
 });
 
 test("feed clamps the limit to the supported range", async () => {
-  for (const [input, expected] of [["999", 50], ["0", 1], ["nope", 20]]) {
+  for (const [input, expected] of [["999", 50], ["0", 1], ["nope", 10]]) {
     const { calls, request } = setup();
     await request("GET", "/api/notifications/feed", { query: { limit: input } });
     assert.equal(calls[0][1].take, expected);
