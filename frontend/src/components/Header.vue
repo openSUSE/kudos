@@ -166,7 +166,6 @@ SPDX-License-Identifier: Apache-2.0
           v-if="user"
           to="/notifications"
           class="notification-button"
-          :class="{ 'has-unread': unreadCount > 0 }"
           :aria-label="unreadCount
             ? t('nav.notifications_aria', { count: unreadCount })
             : t('nav.notifications')"
@@ -706,15 +705,10 @@ async function logout() {
   content: none;
 }
 
-.notification-button:hover,
-.notification-button.has-unread {
+.notification-button:hover {
   border-color: var(--geeko-green);
   color: var(--geeko-green);
   transform: none;
-}
-
-.notification-button.has-unread {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--geeko-green) 20%, transparent);
 }
 
 .notification-count {
