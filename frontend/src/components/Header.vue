@@ -67,17 +67,6 @@ SPDX-License-Identifier: Apache-2.0
       <router-link to="/" class="btn">{{ t('nav.home') }}</router-link>
       <router-link to="/kudos" class="btn">{{ t('nav.all_kudos') }}</router-link>
       <router-link to="/badges" class="btn">{{ t('nav.all_badges') }}</router-link>
-      <router-link
-        v-if="user"
-        to="/notifications"
-        class="btn btn-notifications"
-        :aria-label="unreadCount
-          ? t('nav.notifications_aria', { count: unreadCount })
-          : undefined"
-      >
-        {{ t('nav.notifications') }}
-        <span v-if="unreadCount > 0" class="nav-count" aria-hidden="true">{{ displayCount }}</span>
-      </router-link>
 
       <div v-if="user" class="person-search" ref="searchRoot">
         <button
@@ -170,9 +159,25 @@ SPDX-License-Identifier: Apache-2.0
       </router-link>
       </nav>
 
-      <!-- 🎵 Sound always sits in the same spot, for everyone. -->
+      <!-- 🎵 Sound and 🔔 notifications sit together, just before the avatar. -->
       <div class="header-controls">
         <AudioToggle />
+        <router-link
+          v-if="user"
+          to="/notifications"
+          class="notification-button"
+          :class="{ 'has-unread': unreadCount > 0 }"
+          :aria-label="unreadCount
+            ? t('nav.notifications_aria', { count: unreadCount })
+            : t('nav.notifications')"
+          :title="t('nav.notifications')"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+          <span v-if="unreadCount > 0" class="notification-count" aria-hidden="true">{{ displayCount }}</span>
+        </router-link>
       </div>
 
       <!-- 🚪 Login for visitors -->
@@ -677,6 +682,56 @@ async function logout() {
   flex-shrink: 0;
 }
 
+/* 🔔 Bell between the sound toggle and the avatar. The unread count is a
+   separate badge so the icon stays legible on its own. */
+.notification-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--divider);
+  background: transparent;
+  color: var(--text);
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.notification-button svg {
+  width: 22px;
+  height: 22px;
+}
+
+.notification-button:hover,
+.notification-button.has-unread {
+  border-color: var(--geeko-green);
+  color: var(--geeko-green);
+}
+
+.notification-button.has-unread {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--geeko-green) 20%, transparent);
+}
+
+.notification-count {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.65rem;
+  height: 1.65rem;
+  padding: 0 0.35rem;
+  border: 2px solid var(--tile-bg);
+  border-radius: 999px;
+  background: var(--count-bg);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--radish-red) 45%, transparent);
+}
+
 .btn.btn-login {
   min-width: unset;
   padding: 0 14px;
@@ -918,24 +973,6 @@ nav {
   color: var(--geeko-green);
 }
 
-/* Unread count on the nav Notifications button. Inline, so it also reads
-   correctly when the nav collapses into full-width rows on mobile. */
-.btn-notifications {
-  gap: 0.4rem;
-}
-
-.nav-count {
-  min-width: 1.5em;
-  padding: 0 0.4em;
-  border-radius: 999px;
-  background: var(--count-bg);
-  color: #fff;
-  font-size: 0.75em;
-  font-weight: 600;
-  line-height: 1.5em;
-  text-align: center;
-}
-
 /*───────────────────────────────────────────────────────────────
 💚 Special "Give Kudos" button
 ───────────────────────────────────────────────────────────────*/
@@ -1134,13 +1171,31 @@ nav {
     width: min(280px, calc(100vw - 24px));
   }
 
-  /* Sound stays compact in the header row. */
+  /* Sound and notifications stay compact in the header row. */
   .header-controls {
     gap: 4px;
   }
 
   .header-controls .audio-toggle {
     width: 32px;
+  }
+
+  .header-controls .notification-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .header-controls .notification-button svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .header-controls .notification-count {
+    top: -6px;
+    right: -7px;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.8rem;
   }
 
   .profile-trigger {
