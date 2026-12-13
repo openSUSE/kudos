@@ -689,8 +689,8 @@ async function logout() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   border: 1px solid var(--divider);
   background: transparent;
   color: var(--text);
@@ -698,8 +698,8 @@ async function logout() {
 }
 
 .notification-button svg {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
 }
 
 .notification-button:hover,
@@ -1181,13 +1181,13 @@ nav {
   }
 
   .header-controls .notification-button {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
   }
 
   .header-controls .notification-button svg {
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
   }
 
   .header-controls .notification-count {
