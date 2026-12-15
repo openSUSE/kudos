@@ -5,7 +5,7 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import { Issuer, generators } from "openid-client";
-import { isAdminUser } from "../utils/user.js";
+import { isAdminUser, findUserByUsername } from "../utils/user.js";
 
 /**
  * Mounts authentication routes (LOCAL or OIDC) on the Express app.
@@ -154,7 +154,9 @@ export async function mountAuth(app, prisma) {
         normalizeClaim(userinfo.name) ||
         normalizeClaim([givenName, familyName].filter(Boolean).join(" "));
 
-      let user = await prisma.user.findUnique({ where: { username } });
+      // Case-insensitive: SUSE ID may send "Knurpht" for the account created
+      // as "knurpht" under the old id.opensuse.org. Keep the stored spelling.
+      let user = await findUserByUsername(prisma, username);
 
       // Teams and bots are User rows but not people's accounts. Binding the
       // session to one would hand the signing-in human whatever that row owns,

@@ -7,7 +7,7 @@
 // See docs/teams.md for the design and the rejected alternatives.
 
 import express from "express";
-import { getAvatarUrl } from "../utils/user.js";
+import { getAvatarUrl, findUserByUsername } from "../utils/user.js";
 import { grantBadgeToTeamMembers } from "../utils/teamBadge.js";
 import { eventBus } from "./now.js";
 
@@ -107,32 +107,6 @@ async function findTeam(prisma, username) {
     where: { username, role: "TEAM" },
     include: { teamProfile: true },
   });
-}
-
-/**
- * Find a user whose name matches case-insensitively.
- *
- * Team names are lowercased by normalizeTeamName, but human usernames come
- * from OIDC with their original case, and both live in the same `username`
- * column. A plain lookup for "bobsmith" therefore misses the user "BobSmith"
- * under SQLite's case-sensitive default collation, which would let a team be
- * created as a lookalike of a real person.
- *
- * Prisma's `mode: "insensitive"` is PostgreSQL-only, so the exact match runs
- * against the unique index first and the fallback compares in memory. Team
- * creation is rare and rate-limited, so the scan of one column is cheap.
- */
-async function findUserByNameInsensitive(prisma, username) {
-  const exact = await prisma.user.findUnique({ where: { username } });
-  if (exact) return exact;
-
-  const target = username.toLowerCase();
-  const candidates = await prisma.user.findMany({
-    select: { id: true, username: true, fullName: true, role: true },
-  });
-
-  const hit = candidates.find((u) => u.username.toLowerCase() === target);
-  return hit || null;
 }
 
 async function membershipOf(prisma, teamUserId, userId) {
@@ -351,7 +325,7 @@ export function mountTeamRoutes(app, prisma) {
         return res.status(400).json({ error: "Team name is too short" });
       }
 
-      const taken = await findUserByNameInsensitive(prisma, username);
+      const taken = await findUserByUsername(prisma, username);
       if (taken) {
         return res.status(409).json({
           error:
@@ -806,7 +780,7 @@ export function mountTeamRoutes(app, prisma) {
       const name = String(req.body?.username || "").trim().replace(/^@/, "");
       if (!name) return res.status(400).json({ error: "Who should be invited?" });
 
-      const target = await findUserByNameInsensitive(prisma, name);
+      const target = await findUserByUsername(prisma, name);
       if (!target || target.role === "TEAM" || target.role === "BOT") {
         return res.status(404).json({
           error: `No Kudos user called '${name}'. They need to log in once with their openSUSE account before they can be invited.`,

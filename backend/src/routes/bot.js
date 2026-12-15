@@ -5,6 +5,7 @@ import express from "express";
 import crypto from "crypto";
 import { botAuth } from "../middleware/botAuth.js";
 import { grantBadge } from "../utils/grantBadge.js";
+import { findUserByUsername } from "../utils/user.js";
 
 export function mountBotRoutes(app, prisma) {
   const router = express.Router();
@@ -27,6 +28,10 @@ export function mountBotRoutes(app, prisma) {
     // Bots only ever create people. Older bots may still send role: "MEMBER",
     // a role that no longer exists; it never granted anything either.
     const assignedRole = "USER";
+
+    if (await findUserByUsername(prisma, username)) {
+      return res.status(409).json({ error: "Username already exists" });
+    }
 
     try {
       const user = await prisma.user.create({
@@ -53,7 +58,7 @@ export function mountBotRoutes(app, prisma) {
     if (!username || !badgeCode)
       return res.status(400).json({ error: "Missing username or badgeCode" });
 
-    let user = await prisma.user.findUnique({ where: { username } });
+    let user = await findUserByUsername(prisma, username);
 
     if (!user) {
       if (!autoCreate) {
@@ -74,7 +79,7 @@ export function mountBotRoutes(app, prisma) {
       } catch (err) {
         if (err.code === "P2002") {
           // Race condition: user was created between the findUnique and create
-          user = await prisma.user.findUnique({ where: { username } });
+          user = await findUserByUsername(prisma, username);
         } else {
           console.error("💥 Bot failed to auto-create user:", err);
           return res.status(500).json({ error: "Failed to auto-create user" });

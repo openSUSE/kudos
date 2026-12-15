@@ -5,6 +5,7 @@ import express from "express";
 import crypto from "crypto";
 import { eventBus } from "./now.js"; // optional — used to broadcast admin changes
 import { teamPagePath } from "./teams.js";
+import { findUserByUsername } from "../utils/user.js";
 
 export function mountAdminRoutes(app, prisma) {
   const router = express.Router();
@@ -197,6 +198,10 @@ export function mountAdminRoutes(app, prisma) {
       const { username, email, role } = req.body;
       if (!username || !role) {
         return res.status(400).json({ error: "Missing username or role" });
+      }
+
+      if (await findUserByUsername(prisma, username)) {
+        return res.status(409).json({ error: "Username already exists" });
       }
 
       const data = {
