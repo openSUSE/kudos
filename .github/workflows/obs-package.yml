@@ -1,0 +1,54 @@
+name: OBS package
+
+# After every merge to main, propose the new snapshot to the packages on
+# src.opensuse.org/kudos: kudos-bot pushes a branch to its fork and opens a
+# pull request, or refreshes the open one. kudos-node-modules is only updated
+# when package-lock.json changed. A maintainer reviews and merges; OBS builds
+# through scmsync and production updates itself. See
+# scripts/obs-package-update.sh.
+#
+# Setup: the "src.opensuse.org" environment (Settings → Environments),
+# restricted to the main branch, with the secret OBS_BOT_TOKEN: a
+# src.opensuse.org application token of kudos-bot with only
+# repository: Read and Write.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer merge supersedes a running update.
+concurrency:
+  group: obs-package
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Propose package updates
+    # Forks of the repository have no business here.
+    if: github.repository == 'openSUSE/kudos'
+    runs-on: ubuntu-latest
+    # Leap, not Tumbleweed: newer obs-service-node_modules refuses the
+    # --cpio layout kudos-node-modules is built from.
+    container: registry.opensuse.org/opensuse/leap:16.1
+    environment: src.opensuse.org
+    steps:
+      - name: Install tools
+        run: >-
+          zypper -n in --no-recommends git-core git-lfs cpio python3 curl diffutils
+          obs-service-obs_scm obs-service-set_version obs-service-node_modules
+      - name: Get the update script
+        # Plain git, no third-party actions near the token.
+        run: |
+          git clone -q "https://github.com/$GITHUB_REPOSITORY.git" src
+          git -C src checkout -q "$GITHUB_SHA"
+      - name: Update the packages and open the pull requests
+        env:
+          OBS_BOT_USER: kudos-bot
+          OBS_BOT_TOKEN: ${{ secrets.OBS_BOT_TOKEN }}
+          GIT_AUTHOR_NAME: Kudos package bot
+          GIT_AUTHOR_EMAIL: kudos-bot@noreply.src.opensuse.org
+        run: src/scripts/obs-package-update.sh
