@@ -39,7 +39,14 @@ curl -fsSL "https://raw.githubusercontent.com/openSUSE/kudos/$LATEST/package-loc
 curl -fsSL "$GITEA/api/v1/repos/$ORG/kudos-node-modules/raw/package-lock.json?ref=main" >"$WORK/node-modules-lock.json"
 
 api() {
-    curl -fsS -H "Authorization: token $OBS_BOT_TOKEN" -H "Content-Type: application/json" "$@"
+    # On errors Gitea says why (e.g. a missing token scope); show that even
+    # when the caller discards the output.
+    local out
+    if ! out=$(curl -sS --fail-with-body -H "Authorization: token $OBS_BOT_TOKEN" -H "Content-Type: application/json" "$@"); then
+        echo "src.opensuse.org: $out" >&2
+        return 22
+    fi
+    printf '%s\n' "$out"
 }
 
 # Run the manual services from _service, as `osc service manualrun` does:
