@@ -51,6 +51,33 @@ Kudos is packaged and deployed within openSUSE infrastructure:
 
 - Runs as systemd services (including bots)
 
+### 📦 Package updates
+
+After every merge to `main`, the [OBS package](.github/workflows/obs-package.yml)
+workflow has `kudos-bot` propose the new snapshot as a pull request on
+src.opensuse.org, or refresh the one already open:
+
+- [kudos/kudos](https://src.opensuse.org/kudos/kudos) gets a pull request for every merge.
+- [kudos/kudos-node-modules](https://src.opensuse.org/kudos/kudos-node-modules)
+  gets one only when `package-lock.json` changed. Merge it before the kudos one,
+  because kudos requires the exact dependency tree it was built against.
+
+A pull request whose title starts with `WIP:` needs a maintainer before merging: the
+dependency tree gained a new license, Prisma changed version (its bundled
+engines are replaced by hand), or the other package has to be merged first.
+Once merged, OBS rebuilds the package and production installs it on its next
+automatic update.
+
+To see what the bot would propose, without pushing anything:
+
+```bash
+DRY_RUN=1 scripts/obs-package-update.sh
+```
+
+Setup: a `src.opensuse.org` environment in the GitHub repository settings,
+limited to `main`, holding the `OBS_BOT_TOKEN` secret (a kudos-bot token with
+only repository: Read and Write).
+
 ---
 
 ### 🗄️ Database (Prisma & Seeding)
