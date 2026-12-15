@@ -67,7 +67,6 @@ SPDX-License-Identifier: Apache-2.0
       <router-link to="/" class="btn">{{ t('nav.home') }}</router-link>
       <router-link to="/kudos" class="btn">{{ t('nav.all_kudos') }}</router-link>
       <router-link to="/badges" class="btn">{{ t('nav.all_badges') }}</router-link>
-      <router-link v-if="user" to="/notifications" class="btn">{{ t('nav.notifications') }}</router-link>
 
       <div v-if="user" class="person-search" ref="searchRoot">
         <button
@@ -160,9 +159,24 @@ SPDX-License-Identifier: Apache-2.0
       </router-link>
       </nav>
 
-      <!-- 🎵 Sound always sits in the same spot, for everyone. -->
+      <!-- 🎵 Sound and 🔔 notifications sit together, just before the avatar. -->
       <div class="header-controls">
         <AudioToggle />
+        <router-link
+          v-if="user"
+          to="/notifications"
+          class="notification-button"
+          :aria-label="unreadCount
+            ? t('nav.notifications_aria', { count: unreadCount })
+            : t('nav.notifications')"
+          :title="t('nav.notifications')"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+          <span v-if="unreadCount > 0" class="notification-count" aria-hidden="true">{{ displayCount }}</span>
+        </router-link>
       </div>
 
       <!-- 🚪 Login for visitors -->
@@ -231,6 +245,7 @@ import { useI18n } from 'vue-i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../store/auth.js";
+import { useNotificationStore } from "../store/notifications.js";
 import AudioToggle from "./AudioToggle.vue";
 import { getAvatarUrl, handleAvatarError, matchSocialHandle } from "../utils/user.js";
 
@@ -250,10 +265,28 @@ const backendLoginUrl = `${apiBase}/login`;
 const joinTeamLoginUrl = `${backendLoginUrl}?returnTo=${encodeURIComponent("/teams")}`;
 
 const auth = useAuthStore();
+const notificationStore = useNotificationStore();
 const router = useRouter();
 const route = useRoute();
 const user = computed(() => auth.user);
 const avatarSrc = computed(() => getAvatarUrl(user.value));
+
+// 🔔 Unread count drives the badge on the nav Notifications button.
+const unreadCount = computed(() => notificationStore.unreadCount);
+const displayCount = computed(() =>
+  unreadCount.value > 99 ? "99+" : String(unreadCount.value)
+);
+
+// Keep the count fresh when the session changes; auth.js polls it every 30s.
+watch(
+  () => user.value?.username,
+  (name) => {
+    if (name) notificationStore.fetchCount();
+    else notificationStore.reset();
+  },
+  { immediate: true }
+);
+
 const users = ref([]);
 const searchQuery = ref("");
 const isSearchOpen = ref(false);
@@ -634,6 +667,56 @@ async function logout() {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+/* 🔔 Bell between the sound toggle and the avatar. The unread count is a
+   separate badge so the icon stays legible on its own. */
+.notification-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--divider);
+  background: transparent;
+  color: var(--text);
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.notification-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.notification-button::after {
+  content: none;
+}
+
+.notification-button:hover {
+  border-color: var(--geeko-green);
+  color: var(--geeko-green);
+  transform: none;
+}
+
+.notification-count {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.65rem;
+  height: 1.65rem;
+  padding: 0 0.35rem;
+  border: 2px solid var(--divider);
+  border-radius: 999px;
+  background: var(--radish-red);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--radish-red) 45%, transparent);
 }
 
 .btn.btn-login {
@@ -1075,13 +1158,31 @@ nav {
     width: min(280px, calc(100vw - 24px));
   }
 
-  /* Sound stays compact in the header row. */
+  /* Sound and notifications stay compact in the header row. */
   .header-controls {
     gap: 4px;
   }
 
   .header-controls .audio-toggle {
     width: 32px;
+  }
+
+  .header-controls .notification-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .header-controls .notification-button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .header-controls .notification-count {
+    top: -6px;
+    right: -7px;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.8rem;
   }
 
   .profile-trigger {

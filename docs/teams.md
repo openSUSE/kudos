@@ -556,6 +556,18 @@ when clicked. `Notification.link` now holds an in-app path for every type
 waiting on you), clicking the toast opens it, and `team_invite` /
 `team_join_request` toasts stay until clicked or closed.
 
+Correction (2026-12-13): read state belongs to the client, and the list is a
+real page. Fetching never marks anything read. `routes/notifications.js` keeps
+the original array and `/unread` endpoints for compatibility and adds a paged
+`GET /api/notifications/feed` (newest first, `unread` filter, id cursor),
+`GET /api/notifications/unread-count`, and `POST /api/notifications/read-all`;
+a single row is marked read with `PATCH /:id/read`. `store/notifications.js`
+owns the list and the count, `store/auth.js` toasts only rows that arrived
+since the last poll, and `/notifications` (`views/NotificationsView.vue`) is
+the persistent page with All/Unread tabs and load-more. The header’s
+Notifications button carries the unread count. Email is still a separate path
+through kudos-notify.
+
 ### Join requests are emailed, because the in-app nudge reached nobody
 
 In practice the "nudge" above was invisible: the `Notification` rows have no
