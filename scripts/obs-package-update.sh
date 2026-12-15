@@ -153,8 +153,16 @@ propose() {
     [ -n "${GITHUB_ACTIONS:-}" ] && echo "::add-mask::$auth"
     # The token goes in a header for this one push (git-lfs uses it too),
     # never into a remote URL or .git/config.
-    git -c http.extraHeader="Authorization: Basic $auth" \
-        push -q --force "$GITEA/$OBS_BOT_USER/$pkg.git" "HEAD:$branch"
+    # The LFS upload of a snapshot sometimes gets a 502 from the server; a
+    # retry a little later goes through.
+    local try
+    for try in 1 2 3; do
+        git -c http.extraHeader="Authorization: Basic $auth" \
+            push -q --force "$GITEA/$OBS_BOT_USER/$pkg.git" "HEAD:$branch" && break
+        [ "$try" = 3 ] && return 1
+        echo "Push failed, retrying in $((try * 30))s"
+        sleep $((try * 30))
+    done
 
     local payload open
     payload=$(TITLE="$title" BODY="$body" HEAD="$OBS_BOT_USER:$branch" python3 -c '
