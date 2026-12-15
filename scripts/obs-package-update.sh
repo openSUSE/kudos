@@ -39,7 +39,14 @@ curl -fsSL "https://raw.githubusercontent.com/openSUSE/kudos/$LATEST/package-loc
 curl -fsSL "$GITEA/api/v1/repos/$ORG/kudos-node-modules/raw/package-lock.json?ref=main" >"$WORK/node-modules-lock.json"
 
 api() {
-    curl -fsS -H "Authorization: token $OBS_BOT_TOKEN" -H "Content-Type: application/json" "$@"
+    # On errors Gitea says why (e.g. a missing token scope); show that even
+    # when the caller discards the output.
+    local out
+    if ! out=$(curl -sS --fail-with-body -H "Authorization: token $OBS_BOT_TOKEN" -H "Content-Type: application/json" "$@"); then
+        echo "src.opensuse.org: $out" >&2
+        return 22
+    fi
+    printf '%s\n' "$out"
 }
 
 # Run the manual services from _service, as `osc service manualrun` does:
@@ -146,8 +153,16 @@ propose() {
     [ -n "${GITHUB_ACTIONS:-}" ] && echo "::add-mask::$auth"
     # The token goes in a header for this one push (git-lfs uses it too),
     # never into a remote URL or .git/config.
-    git -c http.extraHeader="Authorization: Basic $auth" \
-        push -q --force "$GITEA/$OBS_BOT_USER/$pkg.git" "HEAD:$branch"
+    # The LFS upload of a snapshot sometimes gets a 502 from the server; a
+    # retry a little later goes through.
+    local try
+    for try in 1 2 3; do
+        git -c http.extraHeader="Authorization: Basic $auth" \
+            push -q --force "$GITEA/$OBS_BOT_USER/$pkg.git" "HEAD:$branch" && break
+        [ "$try" = 3 ] && return 1
+        echo "Push failed, retrying in $((try * 30))s"
+        sleep $((try * 30))
+    done
 
     local payload open
     payload=$(TITLE="$title" BODY="$body" HEAD="$OBS_BOT_USER:$branch" python3 -c '
