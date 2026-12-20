@@ -113,6 +113,21 @@ Example output:
 
 > ⚠️ `db push` is intended for development. For production, ensure schema changes are applied carefully and data is backed up.
 
+#### Seed dummy notifications (development only)
+
+The notification page and the header badge need rows to show. This seeder fills
+them for the dev OIDC users (`BobSmith`, `AliceSmith`) with one of every
+notification type, a mix of read and unread, and enough older history to page
+through both the All and Unread tabs (10 rows per page). It refuses to run when
+`NODE_ENV=production`:
+
+```bash
+npm run seed:notifications          # skip if the users already have rows
+npm run seed:notifications -- --force   # replace their existing rows
+```
+
+`runme-clean.sh` runs it automatically after the other dev seeds.
+
 ---
 
 ## 🏅 Badges & Bots
